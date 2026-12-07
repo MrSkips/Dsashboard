@@ -7,14 +7,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#02070d">
+<meta name="theme-color" content="#0a0806">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="styles.css?v=1.4.0">
 </head>
-<body>
+<body class="landing-compact">
 
   <header class="site-header">
     <div class="header-inner">
@@ -28,7 +28,7 @@
           </svg>
         </div>
         <div>
-          <div class="eyebrow"><span class="hud-status-dot" aria-hidden="true"></span>J.A.R.V.I.S. · Systems online</div>
+          <div class="eyebrow"><span class="hud-status-dot" aria-hidden="true"></span>J.A.R.V.I.S.</div>
           <h1><span id="hudGreeting" class="hud-greeting">Welcome back,</span> <button id="welcomeName" class="editable-heading" type="button" onclick="editDashboardName()" aria-label="Edit dashboard name">My dashboard</button></h1>
         </div>
       </div>
@@ -79,7 +79,7 @@
       <button class="pill" id="weatherPill" type="button" onclick="toggleWeatherDetail()" aria-label="Boston weather details">
         <svg class="loading-ring" viewBox="0 0 24 24" fill="none">
           <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="24" y2="24">
-            <stop offset="0%" stop-color="#3d38c7"/><stop offset="100%" stop-color="#2cafc5"/>
+            <stop offset="0%" stop-color="#8a6420"/><stop offset="100%" stop-color="#f2b84b"/>
           </linearGradient></defs>
           <circle cx="12" cy="12" r="9" stroke="url(#ringGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="42 14"/>
         </svg>
@@ -228,6 +228,10 @@
     </div>
 
   </main>
+
+  <div class="landing-more">
+    <button id="landingMoreBtn" class="landing-more-btn" type="button" onclick="toggleLandingExpanded()" aria-expanded="false" aria-controls="mainGrid"><span>Show everything</span></button>
+  </div>
 
   <div class="modal-overlay" id="budgetOverlay">
    <div class="modal" style="max-width:1000px;">
@@ -388,7 +392,7 @@
       <div style="position:relative;width:180px;height:180px;">
         <svg width="180" height="180" viewBox="0 0 180 180">
           <defs><linearGradient id="timerRingGrad" x1="0" y1="0" x2="180" y2="180">
-            <stop offset="0%" stop-color="#3d38c7"/><stop offset="100%" stop-color="#2cafc5"/>
+            <stop offset="0%" stop-color="#8a6420"/><stop offset="100%" stop-color="#f2b84b"/>
           </linearGradient></defs>
           <circle cx="90" cy="90" r="78" fill="none" stroke="var(--border)" stroke-width="10"/>
           <circle id="timerRing" cx="90" cy="90" r="78" fill="none" stroke="url(#timerRingGrad)" stroke-width="10"

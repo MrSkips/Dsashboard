@@ -1,6 +1,6 @@
 const DASHBOARD_VERSION = '1.4.0';
 let __dailyPlannerReady = false; // flips true once classes/deadlines/events/todos have all been declared
-const DASHBOARD_UPDATED = 'Dec 2026 — J.A.R.V.I.S. HUD theme and new-tab landing page';
+const DASHBOARD_UPDATED = 'Dec 2026 — J.A.R.V.I.S. gold theme, focused landing page, new-tab extension';
 /* ============ live clock ============ */
 function updateClock(){
   const now = new Date();
@@ -207,8 +207,26 @@ document.addEventListener('keydown', (e)=>{
 
 /* ---- "Found/matched" micro-interaction: scroll into view, gold flash,
    settle into a calmer persistent teal highlight. ---- */
+/* ---- Landing layout: compact shows only Today + Deadlines; the choice persists. ---- */
+const LANDING_CARDS = ['dailyplanner','deadlines'];
+function setLandingExpanded(expanded){
+  document.body.classList.toggle('landing-compact', !expanded);
+  const btn = document.getElementById('landingMoreBtn');
+  if(btn){
+    btn.setAttribute('aria-expanded', String(expanded));
+    btn.firstElementChild.textContent = expanded ? 'Show less' : 'Show everything';
+  }
+  localStorage.setItem('wit_landing_expanded', expanded ? '1' : '0');
+}
+function toggleLandingExpanded(){
+  setLandingExpanded(document.body.classList.contains('landing-compact'));
+}
+setLandingExpanded(localStorage.getItem('wit_landing_expanded') === '1');
+
 function highlightEl(el){
   if(!el) return;
+  const card = el.closest && el.closest('#mainGrid .card[data-card-id]');
+  if(card && !LANDING_CARDS.includes(card.dataset.cardId) && document.body.classList.contains('landing-compact')) setLandingExpanded(true);
   el.scrollIntoView({behavior:'smooth', block:'center'});
   el.classList.remove('flash-highlight','settled-highlight');
   void el.offsetWidth;
@@ -1019,7 +1037,7 @@ function renderDeadlines(){
     row.className = 'deadline' + (flagClass ? ' ' + flagClass : '');
     row.dataset.idx = i;
     const repeatBadge = d.repeat === 'weekly'
-      ? `<span class="deadline-flag" style="background:rgba(44,175,197,.18);color:var(--wit-teal);cursor:pointer;" onclick="toggleDeadlineRepeat(${i})" title="Repeats weekly — click to turn off">↻ Weekly</span>`
+      ? `<span class="deadline-flag" style="background:rgba(242,184,75,.16);color:var(--wit-teal);cursor:pointer;" onclick="toggleDeadlineRepeat(${i})" title="Repeats weekly — click to turn off">↻ Weekly</span>`
       : '';
     row.innerHTML = `
       <div class="date">${fmtDeadlineDate(d.date)}</div>
@@ -1830,16 +1848,16 @@ function renderMonthlyTrend(){
     const x = i * (groupW + groupGap);
     const incH = (t.income / maxVal) * chartH;
     const expH = (t.expense / maxVal) * chartH;
-    bars += `<rect x="${x}" y="${chartH-incH}" width="${barW}" height="${incH}" fill="#2cafc5" rx="2"><title>${t.label} income: $${t.income.toFixed(2)}</title></rect>`;
-    bars += `<rect x="${x+barW+gap}" y="${chartH-expH}" width="${barW}" height="${expH}" fill="#e7202b" rx="2"><title>${t.label} expenses: $${t.expense.toFixed(2)}</title></rect>`;
+    bars += `<rect x="${x}" y="${chartH-incH}" width="${barW}" height="${incH}" fill="#f2b84b" rx="2"><title>${t.label} income: $${t.income.toFixed(2)}</title></rect>`;
+    bars += `<rect x="${x+barW+gap}" y="${chartH-expH}" width="${barW}" height="${expH}" fill="#ff5a4e" rx="2"><title>${t.label} expenses: $${t.expense.toFixed(2)}</title></rect>`;
     bars += `<text x="${x+barW+gap/2}" y="${chartH+16}" font-size="10" fill="#8fa0b3" text-anchor="middle" font-family="IBM Plex Mono, monospace">${t.label}</text>`;
   });
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:14px;overflow-x:auto;">
       <svg width="${width}" height="${chartH+28}" viewBox="0 0 ${width} ${chartH+28}">${bars}</svg>
       <div style="font-size:11px;color:var(--muted);white-space:nowrap;">
-        <div><span class="pie-swatch" style="background:#2cafc5;"></span> Income</div>
-        <div style="margin-top:4px;"><span class="pie-swatch" style="background:#e7202b;"></span> Expenses</div>
+        <div><span class="pie-swatch" style="background:#f2b84b;"></span> Income</div>
+        <div style="margin-top:4px;"><span class="pie-swatch" style="background:#ff5a4e;"></span> Expenses</div>
       </div>
     </div>`;
 }
@@ -1870,7 +1888,7 @@ function renderBudgetSummary(){
 }
 
 /* ---- Spending breakdown: pie chart toggling Actual vs Simulated ---- */
-const PIE_COLORS = ['#3d38c7','#2cafc5','#ffc708','#6f6ae0','#e7202b','#8fa0b3'];
+const PIE_COLORS = ['#f2b84b','#c97b3a','#ffd27a','#8a6420','#ff5a4e','#9d907c'];
 
 function polarToCartesian(cx, cy, r, angleDeg){
   const rad = (angleDeg - 90) * Math.PI / 180;
@@ -2597,7 +2615,7 @@ function renderMonthGrid(refDate){
     html += `<div class="month-day ${inMonth?'':'other-month'} ${isToday?'today':''}" onclick="jumpToDate(${day.getFullYear()},${day.getMonth()},${day.getDate()},'day')">
       <div class="month-day-num">${day.getDate()}</div>`;
     if(classesForDay.length) html += `<span class="badge">${classesForDay.length} class${classesForDay.length>1?'es':''}</span>`;
-    if(activitiesForDay.length) html += `<span class="badge" style="background:rgba(44,175,197,.18);color:var(--wit-teal);">${activitiesForDay.length} event${activitiesForDay.length>1?'s':''}</span>`;
+    if(activitiesForDay.length) html += `<span class="badge" style="background:rgba(242,184,75,.16);color:var(--wit-teal);">${activitiesForDay.length} event${activitiesForDay.length>1?'s':''}</span>`;
     if(deadlinesForDay.length) html += `<span class="dot"></span>`;
     html += '</div>';
   }
@@ -3471,10 +3489,10 @@ function renderGpaTrend(){
   const points = gpaHistory.map((p,i)=>{ const c = coord(p,i); return `${c.x.toFixed(1)},${c.y.toFixed(1)}`; }).join(' ');
   const dots = gpaHistory.map((p,i)=>{
     const c = coord(p,i);
-    return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.5" fill="#ffc708"><title>${p.date}: ${p.gpa.toFixed(2)}</title></circle>`;
+    return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.5" fill="#ffd27a"><title>${p.date}: ${p.gpa.toFixed(2)}</title></circle>`;
   }).join('');
   el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <polyline points="${points}" fill="none" stroke="#2cafc5" stroke-width="2"/>
+    <polyline points="${points}" fill="none" stroke="#f2b84b" stroke-width="2"/>
     ${dots}
   </svg>`;
 }
