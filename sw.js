@@ -1,6 +1,6 @@
 // Cache only this app's public shell. Never cache weather or authenticated API responses.
-const CACHE_NAME = 'wit-dashboard-v9';
-const CORE_ASSETS = ['./', './index.html', './styles.css?v=1.6.0', './dashboard-ui.js?v=1.6.0', './app.js?v=1.6.0', './shell.js?v=1.6.0', './comms.js?v=1.6.0', './ai-tools.js?v=1.6.0', './assistant.js?v=1.6.0', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'wit-dashboard-v10';
+const CORE_ASSETS = ['./', './index.html', './styles.css?v=1.7.0', './dashboard-ui.js?v=1.7.0', './app.js?v=1.7.0', './shell.js?v=1.7.0', './comms.js?v=1.7.0', './ai-tools.js?v=1.7.0', './assistant.js?v=1.7.0', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 const CORE_URLS = new Set(CORE_ASSETS.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));

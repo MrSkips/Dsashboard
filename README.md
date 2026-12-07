@@ -89,6 +89,8 @@ the same URL. The extension is not part of the served site or the offline cache.
 
 - Quick add understands tasks, expenses (`$12 lunch`), deadlines (`essay due Friday
   !high`), and timed calendar events. The Add button also works on touch screens.
+  With an assistant set up, questions and requests typed there ("what's new in my email?")
+  go to the assistant and the answer shows under the bar. `+` always adds; `?` always asks.
 - `/` searches dashboard content; Ctrl/Command + K opens commands. `?` shows help.
 - The daily planner includes classes, events, overdue assignments, and actionable
   tasks. Completed tasks can be hidden without deleting them.

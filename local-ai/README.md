@@ -47,16 +47,24 @@ every device) with `--rotate`. Remove everything with `setup.ps1 -Remove`.
 
 ## What the assistant can do
 
+You can talk to it from the Assistant panel or straight from the **Quick add** bar on Home:
+questions and requests ("what's new in my email?", "hide the inbox from my brief") go to the
+assistant and the answer appears under the bar, while captures ("essay due friday", "$12
+lunch") are still added instantly. Start with `+` to always add, or `?` to always ask.
+
 - **Always (read):** your calendar for any date range (classes, events, deadlines), tasks,
-  deadlines, quick links, and searching and reading loaded email.
+  deadlines, quick links, the daily brief, budget transactions, and searching and reading
+  loaded email.
 - **With "Allow changes" on** (button under the assistant's message box):
   - add or delete calendar events, including repeating ones
   - add deadlines and tasks, and complete tasks
   - add, edit and remove quick links, including their **icon image**
+  - change the daily brief: show or hide its sources, pin or clear a note at the top
+  - log spending or income in the budget
   - put a reply draft into an email's composer
 
   Each reply lists what it changed, with **Undo changes**.
-- **Never:** send email, delete mail, or touch budget, grades or settings. Sending still goes
+- **Never:** send email, delete mail, or touch grades or other settings. Sending still goes
   through the normal review-and-send dialog.
 - If the assistant read email text during a reply, any change it then wants to make asks
   you first. Email can contain instructions written to trick an AI.

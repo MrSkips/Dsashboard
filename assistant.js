@@ -245,7 +245,7 @@ async function runReply(reply, request){
   const bodyEl = ()=>document.querySelector(`[data-msg="${reply.id}"] .msg-text`);
   let pending = '', frame = null;
   // After the reply ends, the final render shows formatted text; a late frame must not overwrite it.
-  const flush = ()=>{ frame = null; const el = bodyEl(); if(!el || reply.status !== 'streaming') return; const log = document.getElementById('assistLog'); const pinned = log && log.scrollHeight - log.scrollTop - log.clientHeight < 48; el.textContent = reply.text; if(pinned) log.scrollTop = log.scrollHeight; };
+  const flush = ()=>{ frame = null; if(reply.status !== 'streaming') return; const quick = document.querySelector(`[data-qmsg="${reply.id}"] .qa-text`); if(quick) quick.textContent = reply.text; const el = bodyEl(); if(!el) return; const log = document.getElementById('assistLog'); const pinned = log && log.scrollHeight - log.scrollTop - log.clientHeight < 48; el.textContent = reply.text; if(pinned) log.scrollTop = log.scrollHeight; };
   const provider = aiProvider();
   const ctx = aiToolContext();
   // Email already in the conversation makes any change ask first.
@@ -349,6 +349,7 @@ function msgHtml(m){
   </li>`;
 }
 function renderAssistLog(scrollToEnd){
+  renderQuickAnswer();
   const log = document.getElementById('assistLog');
   if(!log) return;
   const p = aiProvider();
@@ -396,7 +397,7 @@ function renderAssistant(){
   if(allow){
     allow.hidden = !aiProvider().tools;
     allow.setAttribute('aria-pressed', String(!!aiSettings.allowChanges));
-    allow.title = aiSettings.allowChanges ? 'The assistant can add and change calendar items, tasks and quick links. Each change can be undone.' : 'The assistant can read your dashboard but not change it.';
+    allow.title = aiSettings.allowChanges ? 'The assistant can change calendar items, tasks, quick links, the daily brief and the budget. Each change can be undone.' : 'The assistant can read your dashboard but not change it.';
   }
   renderAssistStatus(); renderAssistContext(); renderAssistLog(true);
 }
@@ -417,10 +418,83 @@ function setAiProvider(id){
   renderAssistant(); if(document.getElementById('settingsOverlay')?.classList.contains('open')) renderSettings();
 }
 
+/* ============ Quick bar: add something, or ask the assistant ============ */
+// Questions and requests go to the assistant once one is set up; everything else is captured
+// instantly as before. "+" in front always adds, "?" always asks.
+const QUICK_ASK = /^(what|what's|whats|how|when|where|who|why|which|is|are|am|do|does|did|can|could|should|would|will|any|anything|tell|show|summari[sz]e|explain|help|change|update|set|turn|switch|rename|remove|delete|clear|move|reschedule|cancel|draft|reply|find|search|list|plan|give|hey|please|pin|unpin|hide)\b/i;
+let quickAnswerId = null;
+function quickIntent(raw){
+  const text = String(raw || '').trim();
+  if(text.startsWith('+')) return {mode:'add', text:text.slice(1).trim()};
+  if(text.startsWith('?')) return {mode:'ask', text:text.slice(1).trim()};
+  const p = aiProvider();
+  if(!p.ready() || p.id === 'demo') return {mode:'add', text};
+  return {mode: /\?$/.test(text) || QUICK_ASK.test(text) ? 'ask' : 'add', text};
+}
+function quickBarHint(){
+  const input = document.getElementById('quickCapture');
+  const wrap = document.getElementById('quickCaptureWrap');
+  if(!input || !wrap) return;
+  const mode = input.value.trim() ? quickIntent(input.value).mode : 'add';
+  wrap.dataset.mode = mode;
+  document.getElementById('quickMode').textContent = mode === 'ask' ? '?' : '+';
+  document.getElementById('quickSubmit').textContent = mode === 'ask' ? 'Ask' : 'Add';
+}
+function submitQuickBar(){
+  const input = document.getElementById('quickCapture');
+  if(!input) return;
+  const {mode, text} = quickIntent(input.value);
+  if(!text) return;
+  input.value = ''; quickBarHint();
+  if(mode === 'add'){ if(quickAnswerId && aiRun?.messageId !== quickAnswerId) dismissQuickAnswer(); return handleQuickCapture(text); }
+  return quickAsk(text);
+}
+async function quickAsk(text){
+  const before = aiMessages.length;
+  const run = assistantAsk(text, null);
+  if(aiMessages.length > before){ quickAnswerId = aiMessages.at(-1).id; renderQuickAnswer(); }
+  await run;
+  renderQuickAnswer();
+}
+function dismissQuickAnswer(){ quickAnswerId = null; renderQuickAnswer(); }
+function renderQuickAnswer(){
+  const el = document.getElementById('quickAnswer');
+  if(!el) return;
+  const i = quickAnswerId ? aiMessages.findIndex(x=>x.id===quickAnswerId) : -1;
+  if(i < 0){ el.hidden = true; el.innerHTML = ''; return; }
+  const m = aiMessages[i]; const q = aiMessages[i-1];
+  const actions = [];
+  if(m.status === 'streaming') actions.push(`<button class="btn-cancel small" type="button" onclick="stopAssistant()">Stop</button>`);
+  if(aiUndo.has(m.id)) actions.push(`<button class="btn-cancel small" type="button" onclick="undoAiActions('${m.id}')">Undo changes</button>`);
+  if(m.status === 'error' || m.status === 'cancelled') actions.push(`<button class="link-btn" type="button" onclick="retryMessage('${m.id}')">Retry</button>`);
+  if(aiProvider().tools) actions.push(`<button type="button" class="allow-toggle" aria-pressed="${!!aiSettings.allowChanges}" onclick="toggleAllowChanges()" title="Lets the assistant change your dashboard. Each change can be undone."><span class="allow-dot" aria-hidden="true"></span>Allow changes</button>`);
+  actions.push(`<button class="link-btn" type="button" onclick="revealAssistant()">Continue in Assistant</button>`);
+  el.hidden = false;
+  el.innerHTML = `<div class="qa-card" data-qmsg="${m.id}">
+    <div class="qa-head"><span class="qa-label mono">Assistant</span><span class="qa-q">${esc(q?.text || '')}</span><button class="tb-btn tb-icon" type="button" onclick="dismissQuickAnswer()" title="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="sr-only">Dismiss answer</span></button></div>
+    ${m.actions?.length ? `<ul class="msg-tool-log" aria-label="Changes made">${m.actions.map(a=>`<li class="${a.undone?'undone':a.declined?'declined':''}">${a.declined?'✕':'✓'} ${esc(a.label)}${a.undone?' <span class="muted">(undone)</span>':''}</li>`).join('')}</ul>` : ''}
+    <div class="qa-text msg-text">${m.status === 'streaming' ? esc(m.text) : fmtAiText(m.text)}</div>${m.status === 'streaming' && !m.text ? '<div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
+    ${m.status === 'error' ? `<div class="state state-error" role="alert">${esc(m.error)}</div>` : ''}
+    ${m.status === 'cancelled' ? '<div class="state state-warn">Stopped.</div>' : ''}
+    <div class="msg-actions">${actions.join('')}</div>
+  </div>`;
+}
+
 /* ============ Daily brief (local; AI only if you ask) ============ */
+let briefNote = load('wit_brief_note', '');
+function setBriefState({sources, note}){
+  aiSettings.briefSources = Object.assign({}, AI_DEFAULTS.briefSources, sources); saveAiSettings();
+  briefNote = String(note || ''); save('wit_brief_note', briefNote);
+  renderBrief();
+  if(document.getElementById('settingsOverlay')?.classList.contains('open')) renderSettings();
+}
 function briefData(){
   const today = todayISO(); const now = new Date();
   const s = aiSettings.briefSources; const out = {items:[], text:[]};
+  if(briefNote){
+    out.items.push({icon:'note', html:`<b>${esc(briefNote)}</b>`, action:"setBriefState({sources:aiSettings.briefSources, note:''})", actionLabel:'Clear'});
+    out.text.push(`Pinned note: ${briefNote}`);
+  }
   if(s.schedule){
     const timed = [];
     classes.forEach(c=>{ const t = parseLeadingTime(c.time); if(t) timed.push({t, title:c.name, label:c.time}); });

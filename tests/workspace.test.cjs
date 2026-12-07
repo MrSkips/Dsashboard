@@ -255,3 +255,55 @@ test('a pairing link asks first, then stores the address and token',async t=>{
   assert.ok(!Object.keys(w.gatherState()).some(k=>/token/i.test(k)));
   await tick(1700);
 });
+
+test('the quick bar captures as before, and sends questions and requests to the assistant with the answer inline',async t=>{
+  const seen=[];
+  const w=await app(t,localAi({allowChanges:true}),{fetch:fakeOllama([
+    {calls:[['search_emails',{query:''}]]},{content:'You have **3** unread emails.'},
+    {calls:[['update_daily_brief',{show_inbox:false,pinned_note:'Bring laptop charger'}]]},{content:'Hid the inbox and pinned your note.'}],seen)});
+  const input=$(w,'#quickCapture');
+  // Captures still work instantly, without a model call.
+  input.value='essay due friday';w.quickBarHint();
+  assert.equal($(w,'#quickSubmit').textContent,'Add');
+  await w.submitQuickBar();
+  assert.ok(w.eval('deadlines').some(d=>d.title==='essay'));
+  assert.equal(seen.length,0);
+  assert.equal(w.quickIntent('+what to buy').mode,'add');
+  assert.equal(w.quickIntent('call mom').mode,'add');
+  // A question goes to the assistant and the answer shows under the bar.
+  input.value="what's going on in my emails?";w.quickBarHint();
+  assert.equal($(w,'#quickSubmit').textContent,'Ask');
+  assert.equal($(w,'#quickCaptureWrap').dataset.mode,'ask');
+  await w.submitQuickBar();
+  assert.equal(seen[0].body.messages.at(-1).content,"what's going on in my emails?");
+  assert.ok(!$(w,'#quickAnswer').hidden);
+  assert.match($(w,'#quickAnswer .qa-text').innerHTML,/<b>3<\/b> unread/);
+  // A request changes the daily brief; undo restores it.
+  input.value='hide my inbox from the brief and pin bring laptop charger';
+  await w.submitQuickBar();
+  assert.equal(w.eval('aiSettings').briefSources.inbox,false);
+  assert.match($(w,'#homeBrief').textContent,/Bring laptop charger/);
+  assert.doesNotMatch($(w,'#homeBrief').textContent,/Mail is not connected|unread/);
+  assert.match($(w,'#quickAnswer .msg-tool-log').textContent,/hide inbox/);
+  const id=w.eval('quickAnswerId');
+  w.undoAiActions(id);
+  assert.equal(w.eval('aiSettings').briefSources.inbox,true);
+  assert.equal(JSON.parse(w.localStorage.getItem('wit_brief_note')),'');
+  assert.doesNotMatch($(w,'#homeBrief').textContent,/Bring laptop charger/);
+  w.dismissQuickAnswer();
+  assert.ok($(w,'#quickAnswer').hidden);
+});
+
+test('without a ready assistant the quick bar always captures; budget tools log and list spending',async t=>{
+  const w=await app(t,{});
+  assert.equal(w.quickIntent('what is due friday?').mode,'add');
+  const tools=w.eval('AI_WRITE_TOOLS');const ctx=w.aiToolContext();
+  assert.match(tools.add_transaction.validate({amount:-3,description:'x'}),/positive/);
+  const out=tools.add_transaction.run({amount:12.5,description:'lunch at chipotle'},ctx);
+  assert.match(out.label,/12\.50/);
+  const list=w.eval('AI_READ_TOOLS').list_transactions.run({days:7});
+  assert.equal(list.spending,12.5);assert.equal(list.transactions[0].description,'lunch at chipotle');
+  assert.equal(tools.update_daily_brief.validate({}),'Nothing to change.');
+  ctx.undo.pop()();
+  assert.equal(w.eval('transactions').length,0);
+});

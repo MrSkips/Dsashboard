@@ -1,6 +1,6 @@
-const DASHBOARD_VERSION = '1.6.0';
+const DASHBOARD_VERSION = '1.7.0';
 let __dailyPlannerReady = false; // flips true once classes/deadlines/events/todos have all been declared
-const DASHBOARD_UPDATED = 'Dec 2026 — local AI with dashboard tools (calendar, tasks, quick links, email), any-device gateway';
+const DASHBOARD_UPDATED = 'Dec 2026 — the Quick add bar also asks the assistant; assistant can edit the daily brief and log spending';
 /* ============ live clock ============ */
 function updateClock(){
   const now = new Date();

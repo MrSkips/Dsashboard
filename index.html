@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=1.6.0">
+<link rel="stylesheet" href="styles.css?v=1.7.0">
 </head>
 <body class="landing-compact">
   <a class="skip-link" href="#workspaceMain">Skip to content</a>
@@ -99,12 +99,14 @@
             </div>
           </nav>
 
-          <div class="quick-capture-wrap" id="quickCaptureWrap">
-            <span aria-hidden="true">+</span>
-            <input id="quickCapture" aria-label="Quick add" placeholder='Quick add: "essay due friday !high", "$12 lunch", or a task'
-              onkeydown="if(event.key==='Enter' && this.value.trim()){ handleQuickCapture(this.value.trim()); this.value=''; }">
-            <button class="quick-add-button" onclick="const input=document.getElementById('quickCapture'); if(input.value.trim()){handleQuickCapture(input.value.trim());input.value='';input.focus();}">Add</button>
+          <div class="quick-capture-wrap" id="quickCaptureWrap" data-mode="add">
+            <span class="quick-mode" id="quickMode" aria-hidden="true">+</span>
+            <input id="quickCapture" aria-label="Quick add or ask the assistant" aria-describedby="quickHint" autocomplete="off" placeholder='Add "essay due friday", "$12 lunch" or ask "what&#39;s new in my email?"'
+              oninput="quickBarHint()" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitQuickBar();}else if(event.key==='Escape'){dismissQuickAnswer();}">
+            <button class="quick-add-button" id="quickSubmit" type="button" onclick="submitQuickBar();document.getElementById('quickCapture').focus()">Add</button>
           </div>
+          <p class="sr-only" id="quickHint">Questions and requests go to the assistant. Start with + to always add, or ? to always ask.</p>
+          <div class="quick-answer" id="quickAnswer" aria-live="polite" hidden></div>
 
           <div class="home-attention">
             <section class="card panel-inbox" aria-labelledby="homeInboxTitle">
@@ -686,12 +688,12 @@
   </div>
 
 <div class="sr-only" id="srAnnounce" role="status" aria-live="polite"></div>
-<script src="dashboard-ui.js?v=1.6.0"></script>
-<script src="app.js?v=1.6.0"></script>
-<script src="shell.js?v=1.6.0"></script>
-<script src="comms.js?v=1.6.0"></script>
-<script src="ai-tools.js?v=1.6.0"></script>
-<script src="assistant.js?v=1.6.0"></script>
+<script src="dashboard-ui.js?v=1.7.0"></script>
+<script src="app.js?v=1.7.0"></script>
+<script src="shell.js?v=1.7.0"></script>
+<script src="comms.js?v=1.7.0"></script>
+<script src="ai-tools.js?v=1.7.0"></script>
+<script src="assistant.js?v=1.7.0"></script>
 
 </body>
 </html>
