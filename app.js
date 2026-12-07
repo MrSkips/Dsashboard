@@ -1,14 +1,24 @@
-const DASHBOARD_VERSION = '1.3.5';
+const DASHBOARD_VERSION = '1.4.0';
 let __dailyPlannerReady = false; // flips true once classes/deadlines/events/todos have all been declared
-const DASHBOARD_UPDATED = 'Sep 2026 — mobile-first editing, persistent focus, and verified WIT grades';
+const DASHBOARD_UPDATED = 'Dec 2026 — J.A.R.V.I.S. HUD theme and new-tab landing page';
 /* ============ live clock ============ */
 function updateClock(){
   const now = new Date();
   document.getElementById('dateStr').textContent = now.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'});
   document.getElementById('timeStr').textContent = now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  const hudTime = document.getElementById('hudClockTime');
+  if(hudTime){
+    hudTime.textContent = now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    document.getElementById('hudClockDate').textContent = now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  }
+  const greeting = document.getElementById('hudGreeting');
+  if(greeting){
+    const hour = now.getHours();
+    greeting.textContent = hour < 5 ? 'Working late,' : hour < 12 ? 'Good morning,' : hour < 17 ? 'Good afternoon,' : 'Good evening,';
+  }
 }
 updateClock();
-setInterval(updateClock,1000*30);
+setInterval(updateClock,1000);
 
 /* ============ Countdown pill ============ */
 let countdown = load('wit_countdown', { label:'Finals Week', date:'' });

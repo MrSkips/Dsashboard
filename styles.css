@@ -953,3 +953,140 @@ body,input,select,textarea,button,label,nav,h1,h2,h3,.card h2,.sub-head,th{
 .mono,#dateStr,#timeStr,.sim-row .sim-computed,.lock-status,.eyebrow,.week-day-num,.month-day-num,kbd{
   font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
+
+/* ===================================================================
+   J.A.R.V.I.S. HUD theme — layered on top of the base design system.
+   Retunes the palette to arc-reactor cyan, adds a holographic grid
+   backdrop, glass panels with corner brackets, and a HUD header.
+   =================================================================== */
+:root{
+  --wit-indigo:#0a6fb0;
+  --wit-indigo-light:#5fd4ff;
+  --wit-teal:#00d4ff;
+  --wit-gold:#ffb340;
+  --wit-red:#ff4d5e;
+  --bg:#02070d;
+  --panel:#061421;
+  --panel-2:rgba(7,24,38,.78);
+  --border:rgba(0,212,255,.2);
+  --text:#d9f6ff;
+  --muted:#7fa6b8;
+  --hud-glow:0 0 18px rgba(0,212,255,.18);
+  --hud-corner:rgba(0,212,255,.75);
+}
+body{
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(0,160,255,.16), transparent 70%),
+    radial-gradient(900px 600px at 100% 110%, rgba(0,212,255,.07), transparent 70%),
+    var(--bg);
+  background-attachment:fixed;
+}
+/* faint holographic grid + scanlines; purely decorative */
+body::before,body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;}
+body::before{
+  background-image:
+    linear-gradient(rgba(0,212,255,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.045) 1px, transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 85%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 85%);
+}
+body::after{
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+}
+::selection{background:rgba(0,212,255,.35);}
+
+/* ---- HUD header ---- */
+.header-inner{align-items:center;}
+.logo-mark.arc-reactor{
+  width:58px;height:58px;border-radius:50%;background:radial-gradient(circle, rgba(0,212,255,.25), transparent 70%);
+  box-shadow:0 0 28px rgba(0,212,255,.35);
+}
+.arc-reactor svg{width:100%;height:100%;overflow:visible;}
+.arc-ring{fill:none;stroke:var(--wit-teal);transform-origin:32px 32px;}
+.arc-ring-outer{stroke-width:1.5;stroke-dasharray:6 4;opacity:.7;animation:hudSpin 22s linear infinite;}
+.arc-ring-mid{stroke-width:3;stroke-dasharray:22 10;opacity:.9;animation:hudSpin 9s linear infinite reverse;}
+.arc-ring-inner{stroke-width:1.5;opacity:.85;}
+.arc-core{fill:#bff3ff;filter:drop-shadow(0 0 6px #00d4ff) drop-shadow(0 0 14px #00d4ff);animation:hudPulse 3s ease-in-out infinite;}
+@keyframes hudSpin{to{transform:rotate(360deg);}}
+@keyframes hudPulse{50%{opacity:.65;}}
+.eyebrow{color:var(--wit-teal);letter-spacing:3px;font-size:10.5px;display:flex;align-items:center;gap:7px;}
+.hud-status-dot{width:7px;height:7px;border-radius:50%;background:#3dffa8;box-shadow:0 0 8px #3dffa8;animation:hudPulse 2s ease-in-out infinite;}
+.welcome h1{font-size:28px;font-weight:300;letter-spacing:.5px;}
+.hud-greeting{color:var(--muted);}
+#welcomeName{font-weight:600;color:var(--text);text-shadow:0 0 14px rgba(0,212,255,.45);border-bottom-color:rgba(0,212,255,.4);}
+.hud-clock{margin-left:auto;margin-right:12px;text-align:right;}
+.hud-clock-time{
+  font:300 38px/1 "SFMono-Regular",Consolas,"Liberation Mono",monospace;letter-spacing:2px;color:var(--wit-teal);
+  text-shadow:0 0 18px rgba(0,212,255,.55);font-variant-numeric:tabular-nums;
+}
+.hud-clock-date{font:11px "SFMono-Regular",Consolas,monospace;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);margin-top:6px;}
+#dateTimePill{display:none;}
+.header-underline{height:1px;background:linear-gradient(90deg, transparent, var(--wit-teal) 20%, var(--wit-teal) 80%, transparent);box-shadow:0 0 10px rgba(0,212,255,.6);}
+.search-wrap{background:rgba(4,16,26,.8);border-color:var(--border);border-radius:999px;box-shadow:var(--hud-glow);}
+.search-dropdown,.tools-menu-panel,.weather-detail{background:rgba(5,18,29,.97);border-color:var(--border);box-shadow:0 14px 40px rgba(0,0,0,.6), var(--hud-glow);}
+.semester-bar{background:rgba(4,16,26,.8);border-color:var(--border);}
+.semester-bar-fill{background:linear-gradient(90deg, rgba(0,111,176,.8), var(--wit-teal));box-shadow:0 0 14px rgba(0,212,255,.55);}
+.semester-bar-label{letter-spacing:2px;text-transform:uppercase;}
+
+/* ---- Controls ---- */
+.pill,.schedule-btn{background:rgba(4,16,26,.75);border-color:var(--border);text-transform:uppercase;letter-spacing:1.4px;font-size:11px;}
+.schedule-btn:hover,.sync-status-pill:hover{border-color:var(--wit-teal);color:var(--wit-teal);box-shadow:var(--hud-glow);}
+.quick-capture-wrap{background:rgba(4,16,26,.85);border-color:rgba(0,212,255,.45);box-shadow:0 0 24px rgba(0,212,255,.12), inset 0 0 18px rgba(0,212,255,.05);border-radius:999px;padding-left:20px;}
+.quick-capture-wrap input{font-family:"SFMono-Regular",Consolas,monospace;font-size:13px;}
+.quick-add-button{border-radius:999px;background:var(--wit-teal);color:#02121c;text-transform:uppercase;letter-spacing:1.5px;box-shadow:0 0 14px rgba(0,212,255,.45);}
+.btn-save{background:linear-gradient(180deg,#0b8fd6,#0a6fb0);box-shadow:0 0 12px rgba(0,212,255,.25);}
+.view-tab.active,.budget-view-toggle .view-tab.active{background:rgba(0,212,255,.18);color:var(--wit-teal);box-shadow:inset 0 0 0 1px rgba(0,212,255,.5);}
+input,select,textarea{color-scheme:dark;}
+
+/* ---- Glass panels with HUD corner brackets ---- */
+.card,.modal{
+  background:
+    linear-gradient(var(--hud-corner),var(--hud-corner)) top left/14px 1.5px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) top left/1.5px 14px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) top right/14px 1.5px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) top right/1.5px 14px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) bottom left/14px 1.5px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) bottom left/1.5px 14px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) bottom right/14px 1.5px,
+    linear-gradient(var(--hud-corner),var(--hud-corner)) bottom right/1.5px 14px,
+    linear-gradient(180deg, rgba(8,30,46,.82), rgba(4,14,23,.86));
+  background-repeat:no-repeat;
+  border:1px solid var(--border);border-radius:4px;
+  box-shadow:inset 0 0 30px rgba(0,212,255,.04), 0 10px 30px rgba(0,0,0,.35);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.card:hover{border-color:rgba(0,212,255,.4);box-shadow:inset 0 0 30px rgba(0,212,255,.06), 0 0 22px rgba(0,212,255,.1);}
+.modal-header{background:rgba(5,20,32,.98);}
+.edit-dialog-actions{background:rgba(5,20,32,.98);}
+th{background:rgba(5,20,32,.98);}
+.card h2{color:var(--wit-teal);letter-spacing:2.5px;font-size:11.5px;text-shadow:0 0 10px rgba(0,212,255,.35);}
+.card h2::before{content:'▸ ';opacity:.7;}
+.class-card,.kanban-col,.budget-snapshot-metrics>div,.budget-pill,.week-day,.month-day,.mini-month{background:rgba(3,14,23,.7);border-color:var(--border);}
+.class-card .name{color:var(--wit-indigo-light);}
+.qlink .icon{background:rgba(0,111,176,.35);border:1px solid var(--border);box-shadow:var(--hud-glow);}
+.qlink .icon img{background:rgba(3,14,23,.9);}
+.qlink a:hover .icon{box-shadow:0 0 22px rgba(0,212,255,.45);}
+.budget-progress span{background:linear-gradient(90deg,#0a6fb0,var(--wit-teal));box-shadow:0 0 10px rgba(0,212,255,.5);}
+.habit-cell.done{box-shadow:0 0 8px rgba(0,212,255,.6);}
+.modal-overlay{background:rgba(1,6,11,.82);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+#lockOverlay{background:rgba(1,6,11,.96);}
+.toast{background:rgba(5,20,32,.96);box-shadow:0 0 20px rgba(0,212,255,.2);}
+footer{border-top-color:var(--border);}
+
+/* Panels power on with a short scan-in. */
+@keyframes hudBoot{from{opacity:0;transform:translateY(8px);filter:brightness(1.8);}to{opacity:1;transform:none;filter:none;}}
+.grid .card{animation:hudBoot .6s var(--ease) backwards;}
+.grid .col-span-1:nth-child(2) .card{animation-delay:.08s;}
+.grid .col-span-1:nth-child(3) .card{animation-delay:.16s;}
+
+@media(max-width:900px){
+  .hud-clock{display:none;}
+  #dateTimePill{display:flex;}
+}
+@media(max-width:700px){
+  .logo-mark.arc-reactor{width:46px;height:46px;}
+  .welcome h1{font-size:22px;}
+  .quick-capture-wrap{border-radius:12px;padding-left:12px;}
+  .card,.modal{backdrop-filter:none;-webkit-backdrop-filter:none;}
+}

@@ -26,6 +26,18 @@ and service-worker scope. `tests/responsive.html` renders the real application a
 390 px and 768 px for visual review; it uses the same browser-local data as the app.
 There is no TypeScript or separate linter configuration.
 
+## Use it as your new tab page
+
+The `newtab-extension/` folder is a tiny Chrome/Edge extension that opens the live
+dashboard (https://mrskips.github.io/Dsashboard/) whenever you open a new tab.
+
+1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `newtab-extension` folder.
+3. Open a new tab. If the browser asks whether to keep the new tab change, choose **Keep it**.
+
+To have it open on launch too, set **Settings → On startup → Open a specific page** to
+the same URL. The extension is not part of the served site or the offline cache.
+
 ## Daily use
 
 - Quick add understands tasks, expenses (`$12 lunch`), deadlines (`essay due Friday

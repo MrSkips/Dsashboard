@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "J.A.R.V.I.S. New Tab",
+  "version": "1.0.0",
+  "description": "Opens your dashboard whenever you open a new tab.",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "icons": { "192": "icon-192.png" }
+}
