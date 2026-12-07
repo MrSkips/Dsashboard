@@ -67,7 +67,7 @@ const ROUTE_TITLES = {home:'Home', inbox:'Inbox', assistant:'Assistant'};
 const routeHooks = [];
 let currentRoute = {name:'home', param:''};
 function parseRoute(hash){
-  const parts = String(hash || '').replace(/^#\/?/,'').split('/');
+  const parts = String(hash || '').replace(/^#\/?/,'').replace(/\?.*$/,'').split('/');
   const name = ROUTES.includes(parts[0]) ? parts[0] : 'home';
   return {name, param: name === 'inbox' && parts[1] ? decodeURIComponent(parts.slice(1).join('/')) : ''};
 }

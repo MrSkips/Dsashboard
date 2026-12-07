@@ -1,6 +1,6 @@
-const DASHBOARD_VERSION = '1.5.0';
+const DASHBOARD_VERSION = '1.6.0';
 let __dailyPlannerReady = false; // flips true once classes/deadlines/events/todos have all been declared
-const DASHBOARD_UPDATED = 'Dec 2026 — mission workstation redesign, inbox, assistant, command palette search';
+const DASHBOARD_UPDATED = 'Dec 2026 — local AI with dashboard tools (calendar, tasks, quick links, email), any-device gateway';
 /* ============ live clock ============ */
 function updateClock(){
   const now = new Date();
@@ -487,12 +487,14 @@ function renderLinks(){
     const div = document.createElement('div');
     div.className = 'qlink';
     const initials = esc(l.label.slice(0,2).toUpperCase());
-    const fav = faviconUrl(l.url);
-    const backupFav = faviconBackupUrl(l.url);
+    // A custom icon (https image) wins; the site's favicon is the fallback if it fails.
+    const custom = l.icon && /^https:\/\//i.test(l.icon) ? l.icon : '';
+    const fav = custom || faviconUrl(l.url);
+    const backupFav = custom ? faviconUrl(l.url) : faviconBackupUrl(l.url);
     div.innerHTML = `
       <button class="del-btn" onclick="deleteLink(${i})" aria-label="Delete ${esc(l.label)}">✕</button>
       <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer"><span class="icon" data-fallback="${initials}">${
-        fav ? `<img src="${fav}" data-backup="${backupFav}" alt="" onerror="handleFaviconError(this)">` : initials
+        fav ? `<img src="${esc(fav)}" data-backup="${esc(backupFav)}" alt="" ${custom?'class="custom-icon" referrerpolicy="no-referrer"':''} onerror="handleFaviconError(this)">` : initials
       }</span></a>
       <button class="label editable-text" type="button" onclick="editLinkDialog(${i})" aria-label="Edit ${esc(l.label)} link">${esc(l.label)}</button>`;
     el.appendChild(div);
@@ -525,12 +527,16 @@ async function editLinkDialog(i){
     title:'Edit quick link',
     fields:[
       {name:'label',label:'Label',value:link.label,required:true},
-      {name:'url',label:'Web address',type:'url',value:link.url,required:true}
+      {name:'url',label:'Web address',type:'url',value:link.url,required:true},
+      {name:'icon',label:'Icon image (optional)',type:'url',value:link.icon || '',placeholder:'https://… (blank uses the site icon)'}
     ]
   });
   if(!values) return;
   if(safeUrl(values.url) === '#'){ toast('Enter a valid http or https link.', true); return editLinkDialog(i); }
+  const icon = (values.icon || '').trim();
+  if(icon && !/^https:\/\//i.test(icon)){ toast('Icon images must use an https:// address.', true); return editLinkDialog(i); }
   links[i] = {label:values.label.trim(),url:safeUrl(values.url)};
+  if(icon) links[i].icon = icon;
   save('wit_links', links);
   renderLinks();
 }

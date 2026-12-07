@@ -91,8 +91,8 @@ test('service worker ignores authenticated and external requests and unrelated c
 });
 test('entrypoint assets exist and all JavaScript parses',()=>{
   const path=require('node:path'),root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  for(const file of ['dashboard-ui.js','app.js','shell.js','comms.js','assistant.js','styles.css','sw.js','manifest.json','icon.svg','icon-192.png','icon-512.png'])assert.ok(fs.existsSync(path.join(root,file)),file);
-  new vm.Script(fs.readFileSync(path.join(root,'dashboard-ui.js'),'utf8'));new vm.Script(source);new vm.Script(fs.readFileSync(path.join(root,'sw.js'),'utf8'));for(const f of ['shell.js','comms.js','assistant.js'])new vm.Script(fs.readFileSync(path.join(root,f),'utf8'));
+  for(const file of ['dashboard-ui.js','app.js','shell.js','comms.js','ai-tools.js','assistant.js','styles.css','sw.js','manifest.json','icon.svg','icon-192.png','icon-512.png'])assert.ok(fs.existsSync(path.join(root,file)),file);
+  new vm.Script(fs.readFileSync(path.join(root,'dashboard-ui.js'),'utf8'));new vm.Script(source);new vm.Script(fs.readFileSync(path.join(root,'sw.js'),'utf8'));for(const f of ['shell.js','comms.js','ai-tools.js','assistant.js'])new vm.Script(fs.readFileSync(path.join(root,f),'utf8'));
   for(const match of html.matchAll(/\son(?:click|change|keydown|input|blur|focus|pointerdown|pointerup|pointerleave|pointercancel)="([^"]*)"/g))new Function('event',match[1]);
   JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
   assert.ok(html.includes('<main '));assert.ok(html.includes('</main>'));

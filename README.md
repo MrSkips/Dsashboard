@@ -53,20 +53,24 @@ Back/Forward work. Settings (rail → Settings) cover density, motion
   Tokens stay in memory only. This path has not been tested against a live account.
 - **Assistant:** off by default. Choose one of:
   - **Demo:** canned local responses for trying the flows.
-  - **Local (Ollama):** start Ollama with `OLLAMA_ORIGINS=https://mrskips.github.io`.
+  - **Local:** models on your own PC, usable from any of your devices through the
+    gateway in [`local-ai/`](local-ai/README.md) (default model gemma4:26b). Local models can
+    read your calendar, tasks, links and email, and with **Allow changes** on, they can add
+    events, deadlines and tasks and edit quick links, including their icons. Every change
+    can be undone, and the assistant never sends email.
   - **Claude API:** your own key, called directly from the browser (paid).
 
   Thread actions (Summarize, Action items, Draft reply with tone) attach the thread as a
   removable context chip. Draft replies go into the composer only when you click
-  **Insert into reply**. Email content is passed as untrusted data, and the assistant
-  has no tools. No provider falls back to another automatically.
+  **Insert into reply**. Email content is passed as untrusted data. Only local models get
+  dashboard tools; Demo and Claude return text only. No provider falls back to another automatically.
 - **Daily brief:** built locally from schedule, deadlines, tasks and inbox (choose the
   sources in Settings → Assistant), with links to each source. It labels disconnected or
   stale sources. "Summarize with assistant" is optional.
 
 New browser keys: `wit_ui_prefs`, `wit_comms_settings`, `wit_comms_view`,
 `wit_comms_drafts`, `wit_comms_demo`, `wit_ai_settings`, `wit_ai_history`, and
-`wit_ai_token` (session storage unless you choose to remember it). None of them are
+`wit_ai_token` (session storage unless you choose to remember it), `wit_ai_local_token`. None of them are
 added to backups or encrypted sync.
 
 ## Use it as your new tab page
@@ -152,6 +156,8 @@ version, a second reload may be needed to activate the updated worker.
 - `app.js`: persistence, rendering, and domain logic.
 - `shell.js`: routes, preferences, settings, connection state, command palette.
 - `comms.js`: inbox, demo and Gmail providers, composer, review-and-send flow.
-- `assistant.js`: assistant providers (demo, Ollama, Claude), context chips, daily brief.
+- `assistant.js`: assistant providers (demo, local, Claude), context chips, daily brief.
+- `ai-tools.js`: dashboard tools for local models (read, change, undo, confirm after reading email).
+- `local-ai/`: the gateway that lets other devices use this PC's models, plus setup and benchmark scripts.
 - `sw.js`: narrowly scoped offline shell cache.
 - `tests/`: deterministic regression and complete-app DOM coverage.

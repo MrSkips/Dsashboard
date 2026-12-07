@@ -1,10 +1,11 @@
 /* Assistant: chat, selected-thread tasks and the daily brief.
    Providers are explicit choices: Off, Demo (canned, local), Local (Ollama-compatible
    endpoint) and Claude (your own Anthropic API key, called from this browser).
-   There is no automatic fallback between providers. The assistant has no tools:
-   it can only return text, and nothing it writes is sent anywhere without you. */
+   There is no automatic fallback between providers. Local models get dashboard tools
+   (ai-tools.js): reading is always available, changes only while "Allow changes" is on,
+   and nothing is ever sent as email. Demo and Claude return text only. */
 
-const AI_DEFAULTS = {provider:'off', ollamaUrl:'http://localhost:11434', ollamaModel:'llama3.2', anthropicModel:'claude-opus-5-5', keepHistory:true,
+const AI_DEFAULTS = {provider:'off', ollamaUrl:'http://localhost:11434', ollamaModel:'gemma4:26b', ollamaThink:false, allowChanges:false, anthropicModel:'claude-opus-5-5', keepHistory:true,
   briefSources:{inbox:true, schedule:true, deadlines:true, tasks:true}};
 let aiSettings = Object.assign({}, AI_DEFAULTS, load('wit_ai_settings', {}));
 aiSettings.briefSources = Object.assign({}, AI_DEFAULTS.briefSources, aiSettings.briefSources || {});
@@ -17,9 +18,16 @@ let aiRun = null; // {controller, messageId}
 function saveAiSettings(){ localStorage.setItem('wit_ai_settings', JSON.stringify(aiSettings)); }
 function saveAiHistory(){
   if(!aiSettings.keepHistory){ localStorage.removeItem('wit_ai_history'); return; }
-  const keep = aiMessages.filter(m=>m.status !== 'streaming').slice(-40).map(m=>({id:m.id, role:m.role, text:m.text, status:m.status, kind:m.kind, at:m.at, sources:m.sources, threadId:m.threadId, error:m.error}));
+  const keep = aiMessages.filter(m=>m.status !== 'streaming').slice(-40).map(m=>({id:m.id, role:m.role, text:m.text, status:m.status, kind:m.kind, at:m.at, sources:m.sources, threadId:m.threadId, error:m.error, actions:m.actions}));
   localStorage.setItem('wit_ai_history', JSON.stringify(keep));
 }
+const AI_LOCAL_TOKEN = 'wit_ai_local_token'; // gateway access token; excluded from backups and sync by name
+function localToken(){ return localStorage.getItem(AI_LOCAL_TOKEN) || ''; }
+function localHeaders(json){ const h = json ? {'Content-Type':'application/json'} : {}; if(localToken()) h.Authorization = 'Bearer ' + localToken(); return h; }
+function localHostLabel(){
+  try{ const h = new URL(aiSettings.ollamaUrl).hostname; return /^(localhost|127\.|\[?::1)/.test(h) ? 'this computer' : /^[\d.]+$/.test(h) ? h : h.split('.')[0]; }catch{ return 'your computer'; }
+}
+function localBase(){ return aiSettings.ollamaUrl.replace(/\/+$/,''); }
 function aiKey(){ return localStorage.getItem(AI_KEY_STORAGE) || sessionStorage.getItem(AI_KEY_STORAGE) || ''; }
 function setAiKey(value, remember){
   localStorage.removeItem(AI_KEY_STORAGE); sessionStorage.removeItem(AI_KEY_STORAGE);
@@ -55,26 +63,44 @@ const aiProviders = {
       }
       return {stop:'end_turn'};
     }},
-  ollama:{id:'ollama', name:'Local', label:'Local model', ready:()=>!!aiSettings.ollamaUrl && !!aiSettings.ollamaModel, cloud:false,
-    async stream({messages}, signal, onText){
-      let response;
-      try{
-        response = await fetch(aiSettings.ollamaUrl.replace(/\/+$/,'') + '/api/chat', {method:'POST', signal, headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({model:aiSettings.ollamaModel, stream:true, messages:[{role:'system', content:AI_SYSTEM}, ...messages]})});
-      }catch(error){
-        if(signal.aborted) throw aiError('abort','Stopped');
-        throw aiError('network', `Could not reach ${aiSettings.ollamaUrl}. Make sure Ollama is running and allows this site (OLLAMA_ORIGINS=${location.origin}).`);
+  ollama:{id:'ollama', name:'Local', label:'Local model', ready:()=>!!aiSettings.ollamaUrl && !!aiSettings.ollamaModel, cloud:false, tools:true,
+    async stream({messages}, signal, onText, hooks = {}){
+      const tools = hooks.tools || [];
+      const convo = [{role:'system', content: tools.length ? aiToolSystemPrompt(hooks.allowChanges) : AI_SYSTEM}, ...messages];
+      for(let step = 0; step < 8; step++){
+        let response;
+        try{
+          response = await fetch(localBase() + '/api/chat', {method:'POST', signal, headers:localHeaders(true),
+            body:JSON.stringify({model:aiSettings.ollamaModel, stream:true, think:!!aiSettings.ollamaThink, messages:convo, ...(tools.length ? {tools} : {})})});
+        }catch(error){
+          if(signal.aborted) throw aiError('abort','Stopped');
+          throw aiError('network', `Could not reach ${aiSettings.ollamaUrl}. Make sure the computer running your models is on and the gateway (or Ollama) is running.`);
+        }
+        if(response.status === 401) throw aiError('auth','The gateway rejected the access token. Pair this device again in Settings → Assistant.');
+        if(response.status === 403) throw aiError('setup','The gateway does not allow this website. Add it to “origins” in the gateway config.');
+        if(response.status === 404) throw aiError('setup', `Model “${aiSettings.ollamaModel}” was not found on the host. Run: ollama pull ${aiSettings.ollamaModel}`);
+        if(response.status === 502) throw aiError('provider','The gateway is running, but Ollama is not. Start Ollama on the host computer.');
+        if(!response.ok){ const data = await response.json().catch(()=>({})); throw aiError('provider', data.error || `The local model returned ${response.status}.`); }
+        let content = ''; const calls = [];
+        for await (const line of readLines(response)){
+          if(!line.trim()) continue;
+          const data = JSON.parse(line);
+          if(data.error) throw aiError('provider', /does not support tools/.test(data.error) ? `${aiSettings.ollamaModel} can’t use tools. Pick a model such as gemma4:26b.` : data.error);
+          if(data.message?.content){ content += data.message.content; onText(data.message.content); }
+          if(data.message?.tool_calls?.length) calls.push(...data.message.tool_calls);
+          if(data.done) break;
+        }
+        if(!calls.length || !hooks.onTool) return {stop:'end_turn'};
+        convo.push({role:'assistant', content, tool_calls:calls});
+        for(const call of calls){
+          if(signal.aborted) throw aiError('abort','Stopped');
+          const result = await hooks.onTool(call.function?.name, call.function?.arguments || {});
+          convo.push({role:'tool', tool_name:call.function?.name, content:JSON.stringify(result)});
+        }
+        if(content && !/\n$/.test(content)) onText('\n\n');
       }
-      if(response.status === 404) throw aiError('setup', `Model “${aiSettings.ollamaModel}” was not found. Run: ollama pull ${aiSettings.ollamaModel}`);
-      if(!response.ok) throw aiError('provider', `The local model returned ${response.status}.`);
-      for await (const line of readLines(response)){
-        if(!line.trim()) continue;
-        const data = JSON.parse(line);
-        if(data.error) throw aiError('provider', data.error);
-        if(data.message?.content) onText(data.message.content);
-        if(data.done) break;
-      }
-      return {stop:'end_turn'};
+      onText('\n(Stopped after too many tool steps.)');
+      return {stop:'max_steps'};
     }},
   anthropic:{id:'anthropic', name:'Claude', label:'Claude API', ready:()=>!!aiKey(), cloud:true,
     async stream({messages}, signal, onText){
@@ -116,7 +142,7 @@ function providerStateLabel(){
   if(!p.ready()) return {state:'warn', text:p.name + ' · setup needed'};
   if(aiRun) return {state:'busy', text:p.name + ' · responding'};
   if(p.id === 'anthropic') return {state:'ok', text:'Claude · ' + aiSettings.anthropicModel};
-  if(p.id === 'ollama') return {state:'ok', text:'Local · ' + aiSettings.ollamaModel};
+  if(p.id === 'ollama') return {state:'ok', text:'Local · ' + aiSettings.ollamaModel + (aiSettings.allowChanges ? ' · can edit' : '')};
   return {state:'demo', text:'Demo'};
 }
 
@@ -186,7 +212,8 @@ function renderAssistContext(){
 /* ============ Conversation ============ */
 function newId(){ return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 function buildRequest(task, userText){
-  const history = aiMessages.filter(m=>m.status==='done' && !m.kind).slice(-AI_HISTORY_TURNS*2).map(m=>({role:m.role, content:m.text}));
+  const history = aiMessages.filter(m=>m.status==='done' && !m.kind).slice(-AI_HISTORY_TURNS*2).map(m=>({role:m.role,
+    content: m.text + (m.actions?.length ? `\n[Dashboard actions: ${m.actions.map(a=>a.label + (a.undone ? ' (undone by user)' : '')).join('; ')}]` : '')}));
   const ctxText = aiContext.map(contextBlock).filter(Boolean).join('\n\n');
   const content = (ctxText ? ctxText + '\n\n' : '') + userText;
   // Task requests are standalone; free chat includes recent turns.
@@ -214,9 +241,20 @@ async function runReply(reply, request){
   announce('Assistant is responding');
   const bodyEl = ()=>document.querySelector(`[data-msg="${reply.id}"] .msg-text`);
   let pending = '', frame = null;
-  const flush = ()=>{ frame = null; const el = bodyEl(); if(!el) return; const log = document.getElementById('assistLog'); const pinned = log && log.scrollHeight - log.scrollTop - log.clientHeight < 48; el.textContent = reply.text; if(pinned) log.scrollTop = log.scrollHeight; };
+  // After the reply ends, the final render shows formatted text; a late frame must not overwrite it.
+  const flush = ()=>{ frame = null; const el = bodyEl(); if(!el || reply.status !== 'streaming') return; const log = document.getElementById('assistLog'); const pinned = log && log.scrollHeight - log.scrollTop - log.clientHeight < 48; el.textContent = reply.text; if(pinned) log.scrollTop = log.scrollHeight; };
+  const provider = aiProvider();
+  const ctx = aiToolContext();
+  // Email already in the conversation makes any change ask first.
+  ctx.tainted = aiContext.some(c=>c.type==='thread') || aiMessages.slice(-AI_HISTORY_TURNS*2).some(m=>(m.sources||[]).some(s=>s.type==='thread'));
+  reply.actions = [];
+  const hooks = provider.tools ? {tools:aiToolDefs(aiSettings.allowChanges), allowChanges:aiSettings.allowChanges, onTool: async (name, args)=>{
+    const out = await runAiTool(name, args, ctx, aiSettings.allowChanges);
+    if(out.label){ reply.actions.push({label:out.label, declined:!!out.declined}); renderAssistLog(false); }
+    return out.result;
+  }} : {};
   try{
-    await aiProvider().stream(request, controller.signal, chunk=>{ reply.text += chunk; pending += chunk; if(!frame) frame = requestAnimationFrame(flush); });
+    await provider.stream(request, controller.signal, chunk=>{ reply.text += chunk; pending += chunk; if(!frame) frame = requestAnimationFrame(flush); }, hooks);
     reply.status = 'done';
     announce('Assistant response complete');
   }catch(error){
@@ -224,6 +262,9 @@ async function runReply(reply, request){
     reply.error = error.kind === 'abort' ? '' : error.message;
     announce(error.kind === 'abort' ? 'Response stopped' : 'Assistant error: ' + error.message);
   }
+  if(ctx.undo.length) aiUndo.set(reply.id, ctx.undo);
+  for(const s of ctx.sources) if(!reply.sources.some(x=>x.id===s.id)) reply.sources.push(s);
+  if(ctx.sources.length && !reply.threadId) reply.threadId = ctx.sources[0].id;
   if(aiRun?.messageId === reply.id) aiRun = null;
   saveAiHistory();
   renderAssistLog(false);
@@ -274,15 +315,30 @@ function renderAssistStatus(){
   if(stop) stop.hidden = !aiRun;
   if(send) send.hidden = !!aiRun;
 }
+// Minimal, safe formatting for model output: escape first, then **bold**, `code`, bullets.
+function fmtAiText(text){
+  const inline = t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');
+  const out = []; let list = null;
+  for(const line of String(text).split('\n')){
+    const item = line.match(/^\s*(?:[*\-•]|\d+[.)])\s+(.*)$/);
+    if(item){ (list ||= []).push(`<li>${inline(item[1])}</li>`); continue; }
+    if(list){ out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    out.push(line.trim() ? `<p>${inline(line.replace(/^#+\s*/,''))}</p>` : '');
+  }
+  if(list) out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('');
+}
 function msgHtml(m){
   const sourceLinks = (m.sources||[]).filter(s=>s.type==='thread').map(s=>`<a href="${routeHref('inbox', s.id)}">${esc(s.label)}</a>`).join(', ');
   const actions = [];
   if(m.role==='assistant' && m.status==='done' && m.kind==='draft' && m.threadId) actions.push(`<button class="btn-save small" type="button" onclick="insertReplyDraft('${m.id}')">Insert into reply</button>`);
   if(m.role==='assistant' && m.status==='done') actions.push(`<button class="link-btn" type="button" onclick="navigator.clipboard?.writeText(aiMessages.find(x=>x.id==='${m.id}').text).then(()=>toast('Copied.'))">Copy</button>`);
+  if(aiUndo.has(m.id)) actions.push(`<button class="btn-cancel small" type="button" onclick="undoAiActions('${m.id}')">Undo changes</button>`);
   if(m.role==='assistant' && (m.status==='error' || m.status==='cancelled')) actions.push(`<button class="link-btn" type="button" onclick="retryMessage('${m.id}')">Retry</button>`);
   return `<li class="msg msg-${m.role} msg-${m.status}" data-msg="${m.id}">
     <div class="msg-meta"><span>${m.role==='user'?'You':'Assistant'}</span><time class="mono" datetime="${new Date(m.at).toISOString()}">${new Date(m.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</time></div>
-    <div class="msg-text">${esc(m.text)}</div>${m.status==='streaming' && !m.text ? '<div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
+    ${m.actions?.length ? `<ul class="msg-tool-log" aria-label="Changes made">${m.actions.map(a=>`<li class="${a.undone?'undone':a.declined?'declined':''}">${a.declined?'✕':'✓'} ${esc(a.label)}${a.undone?' <span class="muted">(undone)</span>':''}</li>`).join('')}</ul>` : ''}
+    <div class="msg-text">${m.role==='assistant' && m.status!=='streaming' ? fmtAiText(m.text) : esc(m.text)}</div>${m.status==='streaming' && !m.text ? '<div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
     ${m.status==='error' ? `<div class="state state-error" role="alert">${esc(m.error)}</div>` : ''}
     ${m.status==='cancelled' ? '<div class="state state-warn">Stopped.</div>' : ''}
     ${m.role==='assistant' && sourceLinks ? `<div class="msg-sources">Source: ${sourceLinks}</div>` : ''}
@@ -321,6 +377,7 @@ function renderAssistant(){
         <label class="sr-only" for="assistInput">Message the assistant</label>
         <textarea id="assistInput" rows="2" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitAssist();}"></textarea>
         <div class="assist-form-row">
+          <button type="button" class="allow-toggle" id="assistAllow" aria-pressed="false" onclick="toggleAllowChanges()" hidden><span class="allow-dot" aria-hidden="true"></span>Allow changes</button>
           <span class="hint" id="assistHint"></span>
           <button class="btn-cancel small" type="button" id="assistStop" onclick="stopAssistant()" hidden>Stop</button>
           <button class="btn-save small" type="submit" id="assistSend">Send</button>
@@ -330,7 +387,13 @@ function renderAssistant(){
   const hint = document.getElementById('assistHint');
   if(hint){
     const p = aiProvider();
-    hint.textContent = p.id === 'anthropic' ? 'Sends to Anthropic with your key' : p.id === 'ollama' ? 'Runs on ' + aiSettings.ollamaUrl.replace(/^https?:\/\//,'') : p.id === 'demo' ? 'Demo: canned responses' : '';
+    hint.textContent = p.id === 'anthropic' ? 'Sends to Anthropic with your key' : p.id === 'ollama' ? 'Runs on ' + localHostLabel() : p.id === 'demo' ? 'Demo: canned responses' : '';
+  }
+  const allow = document.getElementById('assistAllow');
+  if(allow){
+    allow.hidden = !aiProvider().tools;
+    allow.setAttribute('aria-pressed', String(!!aiSettings.allowChanges));
+    allow.title = aiSettings.allowChanges ? 'The assistant can add and change calendar items, tasks and quick links. Each change can be undone.' : 'The assistant can read your dashboard but not change it.';
   }
   renderAssistStatus(); renderAssistContext(); renderAssistLog(true);
 }
@@ -340,6 +403,11 @@ function submitAssist(){
   if(!text) return;
   input.value = '';
   assistantAsk(text, null);
+}
+function toggleAllowChanges(force){
+  aiSettings.allowChanges = typeof force === 'boolean' ? force : !aiSettings.allowChanges;
+  saveAiSettings(); renderAssistant();
+  announce(aiSettings.allowChanges ? 'Assistant can now change your dashboard' : 'Assistant changes turned off');
 }
 function setAiProvider(id){
   aiSettings.provider = id; saveAiSettings();
@@ -407,10 +475,13 @@ registerSettings({id:'assistant', title:'Assistant', render(el){
   el.innerHTML = settingsRadio('aiProvider','Provider',[['off','Off'],['demo','Demo'],['ollama','Local (Ollama)'],['anthropic','Claude API']],s.provider,"setAiProvider(this.value)") +
     ({off:'<p class="hint">The assistant makes no requests while off. The daily brief still works.</p>',
       demo:'<p class="hint">Canned responses generated in this browser, for trying the flows. Not real AI.</p>',
-      ollama:`<div class="field"><label for="ollamaUrl">Endpoint</label><input id="ollamaUrl" type="url" value="${esc(s.ollamaUrl)}" onchange="aiSettings.ollamaUrl=this.value.trim();saveAiSettings();renderAssistant()"></div>
+      ollama:`<div class="field"><label for="ollamaUrl">Address</label><input id="ollamaUrl" type="url" value="${esc(s.ollamaUrl)}" placeholder="https://your-pc.your-tailnet.ts.net" onchange="aiSettings.ollamaUrl=this.value.trim();saveAiSettings();renderAssistant()"></div>
+        <div class="field"><label for="localToken">Access token</label><input id="localToken" type="password" autocomplete="off" placeholder="${localToken()?'Saved — enter a new token to replace':'From the gateway (leave empty for plain Ollama)'}" onchange="setLocalToken(this.value)"></div>
         <div class="field"><label for="ollamaModel">Model</label><input id="ollamaModel" type="text" list="ollamaModels" value="${esc(s.ollamaModel)}" onchange="aiSettings.ollamaModel=this.value.trim();saveAiSettings();renderAssistant()"><datalist id="ollamaModels"></datalist></div>
-        <div class="settings-actions"><button class="btn-cancel" type="button" onclick="testOllama()">Test connection</button><span id="ollamaTest" class="small"></span></div>
-        <p class="hint">Requests stay on this computer. Start Ollama with <span class="mono">OLLAMA_ORIGINS=${esc(location.origin)}</span> so this page may call it. There is no cloud fallback if it is unavailable.</p>`,
+        <label class="check-row"><input type="checkbox" ${s.ollamaThink?'checked':''} onchange="aiSettings.ollamaThink=this.checked;saveAiSettings()"> Think before answering <span class="hint">Better on hard questions, slower to start.</span></label>
+        <label class="check-row"><input type="checkbox" ${s.allowChanges?'checked':''} onchange="toggleAllowChanges(this.checked)"> Allow changes to my dashboard <span class="hint">Calendar, deadlines, tasks and quick links. Each change can be undone; it never sends email.</span></label>
+        <div class="settings-actions"><button class="btn-cancel" type="button" onclick="testOllama()">Test connection</button>${localToken()?'<button class="btn-cancel" type="button" onclick="setLocalToken(\'\');renderSettings()">Forget token</button>':''}<span id="ollamaTest" class="small"></span></div>
+        <p class="hint">Runs on your own computer. To use it from other devices, run <span class="mono">local-ai/setup.ps1</span> on that computer and open the pairing link it prints on each device. Requests never fall back to a cloud service.</p>`,
       anthropic:`<div class="field"><label for="anthropicKey">Anthropic API key</label><input id="anthropicKey" type="password" autocomplete="off" placeholder="${key?'Saved — enter a new key to replace':'sk-ant-…'}"></div>
         <label class="check-row"><input type="checkbox" id="anthropicRemember" ${localStorage.getItem(AI_KEY_STORAGE)?'checked':''}> Remember on this device <span class="hint">Otherwise the key is forgotten when this tab closes.</span></label>
         <div class="field"><label for="anthropicModel">Model</label><select id="anthropicModel" onchange="aiSettings.anthropicModel=this.value;saveAiSettings();renderAssistant()">
@@ -428,20 +499,47 @@ function saveAnthropicKey(){
   else if(aiKey()) setAiKey(aiKey(), remember);
   renderAssistant(); renderSettings(); toast(value ? 'API key saved.' : 'Key preference updated.');
 }
+function setLocalToken(value){
+  value = String(value || '').trim();
+  if(value) localStorage.setItem(AI_LOCAL_TOKEN, value); else localStorage.removeItem(AI_LOCAL_TOKEN);
+  toast(value ? 'Access token saved on this device.' : 'Access token removed.');
+}
 async function testOllama(){
   const out = document.getElementById('ollamaTest');
   out.textContent = 'Checking…';
   try{
-    const response = await fetch(aiSettings.ollamaUrl.replace(/\/+$/,'') + '/api/tags');
+    const response = await fetch(localBase() + '/api/tags', {headers:localHeaders(false)});
+    if(response.status === 401){ out.innerHTML = '<span class="state state-error">Reached the gateway, but the access token is wrong.</span>'; return; }
+    if(response.status === 502){ out.innerHTML = '<span class="state state-error">Reached the gateway, but Ollama is not running.</span>'; return; }
     const data = await response.json();
     const names = (data.models || []).map(m=>m.name);
     document.getElementById('ollamaModels').innerHTML = names.map(n=>`<option value="${esc(n)}">`).join('');
     out.innerHTML = `<span class="state state-ok">Connected · ${names.length} model${names.length===1?'':'s'}</span>`;
   }catch{
-    out.innerHTML = `<span class="state state-error">Not reachable. Is Ollama running with OLLAMA_ORIGINS set?</span>`;
+    out.innerHTML = `<span class="state state-error">Not reachable. Is the host computer on, with the gateway running?</span>`;
   }
 }
 
+/* Pairing link from local-ai/gateway.mjs: #/assistant?connect=<base64url {u, t}> */
+async function handlePairingLink(){
+  const m = location.hash.match(/[?&]connect=([A-Za-z0-9_-]+)/);
+  if(!m) return;
+  history.replaceState(null, '', location.pathname + location.search + '#/assistant');
+  renderRoute(false);
+  let info;
+  try{ info = JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch{ toast('That pairing link is damaged.', true); return; }
+  let host = '';
+  try{ const u = new URL(info.u); if(!/^https?:$/.test(u.protocol)) throw 0; host = u.host; }catch{ toast('That pairing link is damaged.', true); return; }
+  const ok = await openEditDialog({title:'Connect to your local AI?', submitLabel:'Connect', fields:[],
+    description:`This device will send assistant requests, including any email or dashboard details you ask about, to ${host}. Only continue if that is your own computer.`});
+  if(!ok) return;
+  aiSettings.ollamaUrl = info.u.replace(/\/+$/,''); aiSettings.provider = 'ollama'; saveAiSettings();
+  if(info.t) localStorage.setItem(AI_LOCAL_TOKEN, String(info.t));
+  renderAssistant(); navigate('assistant');
+  toast('Connected. Ask the assistant anything.');
+}
+
 window.assistantReady = true;
+handlePairingLink();
 renderAssistant();
 renderBrief();

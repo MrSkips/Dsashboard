@@ -12,7 +12,7 @@ async function app(t,seed={}){
   w.TextDecoder=require('node:util').TextDecoder;w.TextEncoder=require('node:util').TextEncoder;
   // Separate classic scripts in one context share a global lexical scope, as in the browser.
   const ctx=dom.getInternalVMContext();
-  for(const file of ['dashboard-ui.js','app.js','shell.js','comms.js','assistant.js'])new (require('node:vm').Script)(fs.readFileSync(path.join(root,file),'utf8'),{filename:file}).runInContext(ctx);
+  for(const file of ['dashboard-ui.js','app.js','shell.js','comms.js','ai-tools.js','assistant.js'])new (require('node:vm').Script)(fs.readFileSync(path.join(root,file),'utf8'),{filename:file}).runInContext(ctx);
   await new Promise(resolve=>setTimeout(resolve,250));
   t.after(async()=>{await new Promise(resolve=>setImmediate(resolve));const captured=[...errors];w.close();assert.deepEqual(captured,[]);});
   return w;
