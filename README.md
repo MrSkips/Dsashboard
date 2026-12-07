@@ -18,6 +18,7 @@ Development checks (Node 24 recommended):
 npm ci
 npm run check
 npm test
+python -m http.server 8787 --bind 127.0.0.1   # then open http://127.0.0.1:8787/
 ```
 
 The development-only `jsdom` dependency runs complete-app DOM tests. The regression
@@ -25,6 +26,48 @@ suite also tests dates, paydays, timers, restoration validation, recurrence, lin
 and service-worker scope. `tests/responsive.html` renders the real application at
 390 px and 768 px for visual review; it uses the same browser-local data as the app.
 There is no TypeScript or separate linter configuration.
+
+## Workspace (v1.5)
+
+The home screen is a mission-workstation layout: a navigation rail (Home, Inbox,
+Assistant, then the existing tools), a top bar with search, commands, connection
+state, a preview-privacy toggle and the assistant toggle, and a collapsible assistant
+rail on wide screens. Phones get a bottom tab bar, and the assistant opens as its own view.
+Routes use the hash (`#/home`, `#/inbox`, `#/inbox/<thread>`, `#/assistant`), so
+Back/Forward work. Settings (rail → Settings) cover density, motion
+(system/full/reduced), an optional scan-line texture, privacy, mail and assistant.
+
+- **Commands and search:** Ctrl/⌘ K, or the Commands button. Searches views, tools,
+  pinned links, dashboard data, and loaded mail, and shows that scope in the footer.
+  `M` opens the Inbox and `.` toggles the assistant.
+- **Inbox:** starts on a clearly labeled **demo inbox** (sample data, no network).
+  Thread list plus reading pane, search, unread filter, and drafts that persist across
+  reloads. Sending always opens a review dialog, and approval is bound to the reviewed
+  content. Settings → Mail can simulate a provider refusal or a connection dropped
+  mid-send, to exercise retry and status reconciliation.
+- **Gmail (setup required):** in Google Cloud Console, enable the Gmail API, create a
+  *Web application* OAuth client, and add your site origin
+  (`https://mrskips.github.io`, or `http://127.0.0.1:8787` for local testing) as an
+  authorized JavaScript origin. Paste the client ID into Settings → Mail and connect.
+  Access starts as `gmail.readonly`; the first send asks separately for `gmail.send`.
+  Tokens stay in memory only. This path has not been tested against a live account.
+- **Assistant:** off by default. Choose one of:
+  - **Demo:** canned local responses for trying the flows.
+  - **Local (Ollama):** start Ollama with `OLLAMA_ORIGINS=https://mrskips.github.io`.
+  - **Claude API:** your own key, called directly from the browser (paid).
+
+  Thread actions (Summarize, Action items, Draft reply with tone) attach the thread as a
+  removable context chip. Draft replies go into the composer only when you click
+  **Insert into reply**. Email content is passed as untrusted data, and the assistant
+  has no tools. No provider falls back to another automatically.
+- **Daily brief:** built locally from schedule, deadlines, tasks and inbox (choose the
+  sources in Settings → Assistant), with links to each source. It labels disconnected or
+  stale sources. "Summarize with assistant" is optional.
+
+New browser keys: `wit_ui_prefs`, `wit_comms_settings`, `wit_comms_view`,
+`wit_comms_drafts`, `wit_comms_demo`, `wit_ai_settings`, `wit_ai_history`, and
+`wit_ai_token` (session storage unless you choose to remember it). None of them are
+added to backups or encrypted sync.
 
 ## Use it as your new tab page
 
@@ -107,5 +150,8 @@ version, a second reload may be needed to activate the updated worker.
 - `styles.css`: shared design tokens, component styles, and phone/tablet layouts.
 - `dashboard-ui.js`: reusable editor, confirmation dialog, and compact tool-menu behavior.
 - `app.js`: persistence, rendering, and domain logic.
+- `shell.js`: routes, preferences, settings, connection state, command palette.
+- `comms.js`: inbox, demo and Gmail providers, composer, review-and-send flow.
+- `assistant.js`: assistant providers (demo, Ollama, Claude), context chips, daily brief.
 - `sw.js`: narrowly scoped offline shell cache.
 - `tests/`: deterministic regression and complete-app DOM coverage.

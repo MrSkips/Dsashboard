@@ -9,9 +9,11 @@ async function app(t,seed={}){
   const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.com/Dsashboard/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
   const w=dom.window;w.fetch=async()=>{throw Error('Offline test')};w.HTMLElement.prototype.scrollIntoView=function(){};
   for(const [key,value] of Object.entries(seed))w.localStorage.setItem(key,JSON.stringify(value));
-  w.eval(fs.readFileSync(path.join(root,'dashboard-ui.js'),'utf8'));
-  w.eval(fs.readFileSync(path.join(root,'app.js'),'utf8'));
-  await new Promise(resolve=>setImmediate(resolve));
+  w.TextDecoder=require('node:util').TextDecoder;w.TextEncoder=require('node:util').TextEncoder;
+  // Separate classic scripts in one context share a global lexical scope, as in the browser.
+  const ctx=dom.getInternalVMContext();
+  for(const file of ['dashboard-ui.js','app.js','shell.js','comms.js','assistant.js'])new (require('node:vm').Script)(fs.readFileSync(path.join(root,file),'utf8'),{filename:file}).runInContext(ctx);
+  await new Promise(resolve=>setTimeout(resolve,250));
   t.after(async()=>{await new Promise(resolve=>setImmediate(resolve));const captured=[...errors];w.close();assert.deepEqual(captured,[]);});
   return w;
 }
@@ -21,7 +23,7 @@ test('entire app starts offline and all main panels render',async t=>{
   assert.equal(w.gatherState().transactions.length,0);
   assert.equal(w.eval('validateBundle(gatherState()) && true'),true);
   for(const [open,close] of [['openScheduleModal','closeScheduleModal'],['openBudgetModal','closeBudgetModal'],['openGradesModal','closeGradesModal'],['openTimerModal','closeTimerModal'],['openHabitsModal','closeHabitsModal'],['openInsightsModal','closeInsightsModal']]){
-    w[open]();await new Promise(resolve=>setImmediate(resolve));assert.ok(w.document.querySelector('.modal-overlay.open [role="dialog"]'));w[close]();await new Promise(resolve=>setImmediate(resolve));assert.equal(w.document.querySelector('#mainGrid').inert,false);
+    w[open]();await new Promise(resolve=>setImmediate(resolve));assert.ok(w.document.querySelector('.modal-overlay.open [role="dialog"]'));w[close]();await new Promise(resolve=>setImmediate(resolve));assert.equal(w.document.getElementById('appShell').inert,false);
   }
 });
 test('quick capture, completion, and event changes refresh the daily planner',async t=>{
@@ -95,7 +97,7 @@ test('weekly budget can reset on a chosen payday',async t=>{
 test('command palette replaces an open dialog and restores the original focus',async t=>{
   const w=await app(t);const opener=w.document.querySelector('[onclick="openScheduleModal()"]');opener.focus();
   w.openScheduleModal();w.openPalette();assert.equal(w.document.querySelectorAll('.modal-overlay.open').length,1);assert.equal(w.document.getElementById('paletteOverlay').inert,false);
-  w.closePalette();assert.equal(w.document.activeElement,opener);assert.equal(w.document.getElementById('mainGrid').inert,false);
+  w.closePalette();assert.equal(w.document.activeElement,opener);assert.equal(w.document.getElementById('appShell').inert,false);
 });
 test('labeled editor replaces prompts and returns to its parent dialog',async t=>{
   const w=await app(t,{wit_grades:[{name:'Calculus',credits:4,percent:91}]});

@@ -2,100 +2,122 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>WIT Dashboard</title>
+<title>Home · WIT Dashboard</title>
 <meta name="description" content="Your daily workspace for classes, assignments, tasks, co-op applications, and personal planning.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#0a0806">
+<meta name="theme-color" content="#141311">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=1.4.0">
+<link rel="stylesheet" href="styles.css?v=1.5.0">
 </head>
 <body class="landing-compact">
+  <a class="skip-link" href="#workspaceMain">Skip to content</a>
+  <div class="boot-line" aria-hidden="true"></div>
 
-  <header class="site-header">
-    <div class="header-inner">
-      <div class="header-left welcome">
-        <div class="logo-mark arc-reactor" aria-hidden="true">
-          <svg viewBox="0 0 64 64">
-            <circle class="arc-ring arc-ring-outer" cx="32" cy="32" r="29"/>
-            <circle class="arc-ring arc-ring-mid" cx="32" cy="32" r="21"/>
-            <circle class="arc-ring arc-ring-inner" cx="32" cy="32" r="13"/>
-            <circle class="arc-core" cx="32" cy="32" r="6"/>
-          </svg>
+  <div class="app-shell" id="appShell">
+    <nav class="rail" aria-label="Workspaces">
+      <a class="rail-mark" href="#/home" aria-label="Home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="mark-ring"/><circle cx="32" cy="32" r="16" class="mark-ring mark-ring-inner"/><circle cx="32" cy="32" r="6" class="mark-core"/></svg>
+      </a>
+      <a class="rail-item" href="#/home" data-route="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
+      <a class="rail-item" href="#/inbox" data-route="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/></svg><span>Inbox</span><b class="rail-badge" id="railInboxBadge" hidden></b></a>
+      <a class="rail-item" href="#/assistant" data-route="assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg><span>Assistant</span></a>
+      <span class="rail-sep" aria-hidden="true"></span>
+      <button class="rail-item" type="button" onclick="openScheduleModal()" title="Schedule (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Schedule</span></button>
+      <button class="rail-item" type="button" onclick="openBudgetModal()" title="Budget (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M10 18V5M16 18v-7M21 20H3"/></svg><span>Budget</span></button>
+      <button class="rail-item" type="button" onclick="openGradesModal()" title="Grades (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/></svg><span>Grades</span></button>
+      <button class="rail-item" type="button" onclick="openTimerModal()" title="Focus timer (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M10 3h4"/></svg><span>Focus</span></button>
+      <span class="rail-spacer" aria-hidden="true"></span>
+      <button class="rail-item" type="button" onclick="openSettings()" id="railSettingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
+    </nav>
+
+    <div class="workspace">
+      <header class="site-header topbar">
+        <div class="header-inner">
+          <div class="header-left welcome">
+            <div>
+              <div class="eyebrow" id="topbarDate"></div>
+              <h1><span id="hudGreeting" class="hud-greeting">Welcome back,</span> <button id="welcomeName" class="editable-heading" type="button" onclick="editDashboardName()" aria-label="Edit dashboard name">My dashboard</button></h1>
+            </div>
+          </div>
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
+            <input id="searchBox" placeholder="Search your dashboard…" aria-label="Search your dashboard" autocomplete="off"
+              oninput="handleSearchInput(this.value)"
+              onkeydown="searchKeydown(event)"
+              onfocus="if(this.value) handleSearchInput(this.value)"
+              onblur="setTimeout(closeSearchDropdown, 150)">
+            <div class="search-dropdown" id="searchDropdown"></div>
+          </div>
+          <div class="topbar-actions">
+            <button class="tb-btn command-button" type="button" onclick="openPalette()" title="Commands and search (Ctrl+K / ⌘K)"><span>Commands</span> <kbd>Ctrl K</kbd></button>
+            <div class="conn-cluster" id="connCluster" role="group" aria-label="Connections"></div>
+            <button class="tb-btn tb-icon" type="button" id="privacyToggle" onclick="togglePrivacyPreviews()" aria-pressed="false" title="Hide message previews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Hide message previews</span></button>
+            <button class="tb-btn tb-icon" type="button" id="assistToggle" onclick="toggleAssistantRail()" aria-controls="assistRail" aria-expanded="true" title="Show or hide the assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14"/></svg><span class="sr-only">Assistant panel</span></button>
+            <div class="hud-clock" aria-hidden="true"><div class="hud-clock-time" id="hudClockTime">--:--</div><div class="hud-clock-date" id="hudClockDate"></div></div>
+          </div>
         </div>
-        <div>
-          <div class="eyebrow"><span class="hud-status-dot" aria-hidden="true"></span>J.A.R.V.I.S.</div>
-          <h1><span id="hudGreeting" class="hud-greeting">Welcome back,</span> <button id="welcomeName" class="editable-heading" type="button" onclick="editDashboardName()" aria-label="Edit dashboard name">My dashboard</button></h1>
-        </div>
-      </div>
-      <div class="hud-clock" aria-hidden="true">
-        <div class="hud-clock-time" id="hudClockTime">--:--</div>
-        <div class="hud-clock-date" id="hudClockDate"></div>
-      </div>
-      <div class="search-wrap">
-        <span>🔍</span>
-        <input id="searchBox" placeholder="Search your dashboard…" aria-label="Search your dashboard" autocomplete="off"
-          oninput="handleSearchInput(this.value)"
-          onkeydown="searchKeydown(event)"
-          onfocus="if(this.value) handleSearchInput(this.value)"
-          onblur="setTimeout(closeSearchDropdown, 150)">
-        <div class="search-dropdown" id="searchDropdown"></div>
-      </div>
-    </div>
-    <div class="header-underline"></div>
-    <button class="semester-bar" id="semesterBar" type="button" onclick="editSemester()" title="Set semester dates">
-      <div class="semester-bar-fill" id="semesterBarFill"></div>
-      <span class="semester-bar-label" id="semesterBarLabel"></span>
-    </button>
-  </header>
+        <button class="semester-bar" id="semesterBar" type="button" onclick="editSemester()" title="Set semester dates">
+          <div class="semester-bar-fill" id="semesterBarFill"></div>
+          <span class="semester-bar-label" id="semesterBarLabel"></span>
+        </button>
+      </header>
 
-  <nav class="meta-row" aria-label="Dashboard tools">
-    <div class="primary-actions">
-      <button class="pill schedule-btn" onclick="openScheduleModal()" title="Shortcut: S">Schedule</button>
-      <button class="pill schedule-btn" onclick="openBudgetModal()" title="Shortcut: B">Budget</button>
-      <button class="pill schedule-btn" onclick="openGradesModal()" title="Shortcut: G">Grades</button>
-      <button class="pill schedule-btn" onclick="openTimerModal()" title="Shortcut: T">Focus</button>
-      <details class="tools-menu">
-        <summary class="pill schedule-btn" aria-label="More dashboard tools">More <span aria-hidden="true">▾</span></summary>
-        <div class="tools-menu-panel">
-          <button onclick="closeToolsMenu();openHabitsModal()"><span>Habits</span><kbd>H</kbd></button>
-          <button onclick="closeToolsMenu();openInsightsModal()"><span>Insights</span><kbd>I</kbd></button>
-          <button onclick="closeToolsMenu();editCountdown()"><span id="countdownMenuLabel">Countdown</span></button>
-          <button onclick="closeToolsMenu();openSyncOverlay()"><span id="syncMenuLabel">Set up sync</span></button>
-          <button onclick="closeToolsMenu();openShortcutsModal()"><span>Help &amp; shortcuts</span><kbd>?</kbd></button>
-        </div>
-      </details>
-    </div>
-    <button class="pill schedule-btn" id="focusModeBtn" title="Shortcut: F"
-      onpointerdown="focusBtnPointerDown(event)" onpointerup="focusBtnPointerUp(event)" onpointerleave="focusBtnPointerUp(event)" onpointercancel="focusBtnPointerUp(event)"
-      onkeydown="if(event.key==='Enter'||event.key===' '){ event.preventDefault(); toggleFocusMode(); }">🧘 Focus Mode</button>
-    <button class="pill command-button" onclick="openPalette()" title="Ctrl+K / ⌘K">Commands <span aria-hidden="true">⌘ K</span></button>
-    <div class="status-cluster">
-      <div class="pill" id="dateTimePill"><b id="dateStr"></b> · <span id="timeStr"></span></div>
-      <button class="pill" id="weatherPill" type="button" onclick="toggleWeatherDetail()" aria-label="Boston weather details">
-        <svg class="loading-ring" viewBox="0 0 24 24" fill="none">
-          <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="24" y2="24">
-            <stop offset="0%" stop-color="#8a6420"/><stop offset="100%" stop-color="#f2b84b"/>
-          </linearGradient></defs>
-          <circle cx="12" cy="12" r="9" stroke="url(#ringGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="42 14"/>
-        </svg>
-        <span class="loading-status" id="weatherStatus">Loading weather…</span>
-      </button>
-    </div>
-  </nav>
+      <main class="views" id="workspaceMain" tabindex="-1">
+        <section class="view" id="view-home" data-view="home" aria-labelledby="homeTitle">
+          <h2 class="sr-only" id="homeTitle" tabindex="-1">Home</h2>
+          <nav class="meta-row" aria-label="Dashboard tools">
+            <div class="primary-actions">
+              <button class="pill schedule-btn" onclick="openScheduleModal()" title="Shortcut: S">Schedule</button>
+              <button class="pill schedule-btn" onclick="openBudgetModal()" title="Shortcut: B">Budget</button>
+              <button class="pill schedule-btn" onclick="openGradesModal()" title="Shortcut: G">Grades</button>
+              <button class="pill schedule-btn" onclick="openTimerModal()" title="Shortcut: T">Focus</button>
+              <details class="tools-menu">
+                <summary class="pill schedule-btn" aria-label="More dashboard tools">More <span aria-hidden="true">▾</span></summary>
+                <div class="tools-menu-panel">
+                  <button onclick="closeToolsMenu();openHabitsModal()"><span>Habits</span><kbd>H</kbd></button>
+                  <button onclick="closeToolsMenu();openInsightsModal()"><span>Insights</span><kbd>I</kbd></button>
+                  <button onclick="closeToolsMenu();toggleFocusMode()"><span>Focus mode</span><kbd>F</kbd></button>
+                  <button onclick="closeToolsMenu();editCountdown()"><span id="countdownMenuLabel">Countdown</span></button>
+                  <button onclick="closeToolsMenu();openSyncOverlay()"><span id="syncMenuLabel">Set up sync</span></button>
+                  <button onclick="closeToolsMenu();openShortcutsModal()"><span>Help &amp; shortcuts</span><kbd>?</kbd></button>
+                </div>
+              </details>
+            </div>
+            <div class="status-cluster">
+              <div class="pill" id="dateTimePill"><b id="dateStr"></b> · <span id="timeStr"></span></div>
+              <button class="pill" id="weatherPill" type="button" onclick="toggleWeatherDetail()" aria-label="Boston weather details">
+                <svg class="loading-ring" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="42 14"/>
+                </svg>
+                <span class="loading-status" id="weatherStatus">Loading weather…</span>
+              </button>
+            </div>
+          </nav>
 
-  <div class="quick-capture-wrap" id="quickCaptureWrap">
-    <span>⚡</span>
-    <input id="quickCapture" aria-label="Quick add" placeholder='Quick add — "essay due friday !high", "$12 lunch", or just a task... (press ? for syntax help, Ctrl+K for commands)'
-      onkeydown="if(event.key==='Enter' && this.value.trim()){ handleQuickCapture(this.value.trim()); this.value=''; }">
-    <button class="quick-add-button" onclick="const input=document.getElementById('quickCapture'); if(input.value.trim()){handleQuickCapture(input.value.trim());input.value='';input.focus();}">Add</button>
-  </div>
+          <div class="quick-capture-wrap" id="quickCaptureWrap">
+            <span aria-hidden="true">+</span>
+            <input id="quickCapture" aria-label="Quick add" placeholder='Quick add: "essay due friday !high", "$12 lunch", or a task'
+              onkeydown="if(event.key==='Enter' && this.value.trim()){ handleQuickCapture(this.value.trim()); this.value=''; }">
+            <button class="quick-add-button" onclick="const input=document.getElementById('quickCapture'); if(input.value.trim()){handleQuickCapture(input.value.trim());input.value='';input.focus();}">Add</button>
+          </div>
 
-  <main class="grid" id="mainGrid">
+          <div class="home-attention">
+            <section class="card panel-inbox" aria-labelledby="homeInboxTitle">
+              <div class="card-head"><h2 id="homeInboxTitle">Inbox</h2><div class="card-head-meta" id="homeInboxMeta"></div></div>
+              <div id="homeInbox" class="home-inbox"></div>
+            </section>
+            <section class="card panel-brief" aria-labelledby="homeBriefTitle">
+              <div class="card-head"><h2 id="homeBriefTitle">Daily brief</h2><div class="card-head-meta mono" id="homeBriefStamp"></div></div>
+              <div id="homeBrief"></div>
+            </section>
+          </div>
+
+  <div class="grid" id="mainGrid">
 
     <!-- Column 1 -->
     <div class="col-span-1" style="display:flex;flex-direction:column;gap:14px;min-height:0;">
@@ -227,10 +249,46 @@
       </div>
     </div>
 
-  </main>
+  </div>
 
   <div class="landing-more">
     <button id="landingMoreBtn" class="landing-more-btn" type="button" onclick="toggleLandingExpanded()" aria-expanded="false" aria-controls="mainGrid"><span>Show everything</span></button>
+  </div>
+
+  <footer>
+    <div class="footer-actions">
+      <button onclick="exportRecoveryCopy()">Export recovery copy</button>
+      <button onclick="exportBackup()">⬇ Export backup</button>
+      <button onclick="document.getElementById('backupFile').click()">⬆ Import backup</button>
+      <input type="file" id="backupFile" accept=".json" style="display:none;" onchange="handleBackupImport(event)">
+      <button onclick="requestNotificationPermission()">🔔 Enable notifications</button>
+    </div>
+  </footer>
+        </section>
+
+        <section class="view" id="view-inbox" data-view="inbox" aria-labelledby="inboxTitle" hidden></section>
+        <section class="view" id="view-assistant" data-view="assistant" aria-labelledby="assistantViewTitle" hidden>
+          <h2 class="sr-only" id="assistantViewTitle" tabindex="-1">Assistant</h2>
+        </section>
+      </main>
+    </div>
+
+    <aside class="assist-rail" id="assistRail" aria-label="Assistant panel">
+      <div id="assistPanel" class="assist-panel"></div>
+    </aside>
+
+    <nav class="mobile-nav" aria-label="Workspaces">
+      <a href="#/home" data-route="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
+      <a href="#/inbox" data-route="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/></svg><span>Inbox</span><b class="rail-badge" id="mobileInboxBadge" hidden></b></a>
+      <a href="#/assistant" data-route="assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Assistant</span></a>
+      <button type="button" onclick="openPalette()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><span>Search</span></button>
+    </nav>
+  </div>
+
+  <div class="focus-dock">
+    <button class="pill schedule-btn" id="focusModeBtn" title="Shortcut: F"
+      onpointerdown="focusBtnPointerDown(event)" onpointerup="focusBtnPointerUp(event)" onpointerleave="focusBtnPointerUp(event)" onpointercancel="focusBtnPointerUp(event)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){ event.preventDefault(); toggleFocusMode(); }">Focus Mode</button>
   </div>
 
   <div class="modal-overlay" id="budgetOverlay">
@@ -412,11 +470,16 @@
    </div>
   </div>
 
-  <div class="modal-overlay" id="paletteOverlay" style="align-items:flex-start;padding-top:120px;" onclick="if(event.target===this) closePalette();">
-   <div class="modal" style="max-width:480px;padding:0;overflow:hidden;">
-    <input id="paletteInput" placeholder="Type a command…" oninput="filterPalette()" onkeydown="paletteKeydown(event)"
-      style="width:100%;box-sizing:border-box;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:14px 18px;font-size:14px;background:var(--panel-2);color:var(--text);font-family:'Open Sans',sans-serif;outline:none;">
-    <div id="paletteList"></div>
+  <div class="modal-overlay" id="paletteOverlay" onclick="if(event.target===this) closePalette();">
+   <div class="modal palette-modal" aria-label="Commands and search">
+    <div class="palette-input-row">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
+      <input id="paletteInput" placeholder="Search commands, tools, dashboard items and mail…" oninput="filterPalette()" onkeydown="paletteKeydown(event)"
+        role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-label="Search commands and content" autocomplete="off" spellcheck="false">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="paletteList" role="listbox" aria-label="Results"></div>
+    <div class="palette-foot"><span id="paletteScope"></span><span><kbd>↑↓</kbd> move <kbd>Enter</kbd> open</span></div>
    </div>
   </div>
 
@@ -594,37 +657,40 @@
     </form>
   </div>
 
-  <div class="modal-overlay" id="editDialogOverlay">
-    <form class="modal edit-dialog" id="editDialogForm" onsubmit="submitEditDialog(event)">
-      <div class="modal-header">
-        <div>
-          <h2 id="editDialogTitle">Edit item</h2>
-          <p class="dialog-description" id="editDialogDescription"></p>
-        </div>
-        <button class="close-modal" type="button" onclick="cancelEditDialog()" aria-label="Close editor">✕</button>
-      </div>
-      <div class="edit-dialog-fields" id="editDialogFields"></div>
-      <div class="form-actions edit-dialog-actions">
-        <button class="btn-cancel" type="button" onclick="cancelEditDialog()">Cancel</button>
-        <button class="btn-save" id="editDialogSubmit" type="submit">Save</button>
-      </div>
-    </form>
-  </div>
 
-  <footer>
-    <div class="footer-actions">
-      <button onclick="exportRecoveryCopy()">Export recovery copy</button>
-      <button onclick="exportBackup()">⬇ Export backup</button>
-      <button onclick="document.getElementById('backupFile').click()">⬆ Import backup</button>
-      <input type="file" id="backupFile" accept=".json" style="display:none;" onchange="handleBackupImport(event)">
-      <button onclick="requestNotificationPermission()">🔔 Enable notifications</button>
-    </div>
-  </footer>
 
   <div id="toastStack" role="status" aria-live="polite" aria-atomic="false"></div>
 
-<script src="dashboard-ui.js?v=1.4.0"></script>
-<script src="app.js?v=1.4.0"></script>
+  <div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this) closeSettings();">
+   <div class="modal settings-modal">
+    <div class="modal-header">
+      <h2>Settings</h2>
+      <button class="close-modal" type="button" onclick="closeSettings()">✕</button>
+    </div>
+    <div id="settingsBody" class="settings-body"></div>
+   </div>
+  </div>
+
+  <div class="modal-overlay" id="sendConfirmOverlay">
+   <div class="modal confirm-modal">
+    <div class="modal-header">
+      <h2>Send this message?</h2>
+      <button class="close-modal" type="button" onclick="cancelSendConfirm()">✕</button>
+    </div>
+    <div id="sendConfirmBody"></div>
+    <div class="form-actions edit-dialog-actions">
+      <button class="btn-cancel" type="button" onclick="cancelSendConfirm()">Keep editing</button>
+      <button class="btn-save" type="button" id="sendConfirmBtn" onclick="approveSend()">Send</button>
+    </div>
+   </div>
+  </div>
+
+<div class="sr-only" id="srAnnounce" role="status" aria-live="polite"></div>
+<script src="dashboard-ui.js?v=1.5.0"></script>
+<script src="app.js?v=1.5.0"></script>
+<script src="shell.js?v=1.5.0"></script>
+<script src="comms.js?v=1.5.0"></script>
+<script src="assistant.js?v=1.5.0"></script>
 
 </body>
 </html>

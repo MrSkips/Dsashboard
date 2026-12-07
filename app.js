@@ -1,6 +1,6 @@
-const DASHBOARD_VERSION = '1.4.0';
+const DASHBOARD_VERSION = '1.5.0';
 let __dailyPlannerReady = false; // flips true once classes/deadlines/events/todos have all been declared
-const DASHBOARD_UPDATED = 'Dec 2026 — J.A.R.V.I.S. gold theme, focused landing page, new-tab extension';
+const DASHBOARD_UPDATED = 'Dec 2026 — mission workstation redesign, inbox, assistant, command palette search';
 /* ============ live clock ============ */
 function updateClock(){
   const now = new Date();
@@ -8,8 +8,16 @@ function updateClock(){
   document.getElementById('timeStr').textContent = now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   const hudTime = document.getElementById('hudClockTime');
   if(hudTime){
-    hudTime.textContent = now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    document.getElementById('hudClockDate').textContent = now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+    const clock = now.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    if(hudTime.textContent !== clock) hudTime.textContent = clock;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const dateEl = document.getElementById('hudClockDate');
+    if(dateEl && !dateEl.textContent) dateEl.textContent = zone.split('/').pop().replace(/_/g,' ');
+  }
+  const topDate = document.getElementById('topbarDate');
+  if(topDate){
+    const label = now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+    if(topDate.textContent !== label) topDate.textContent = label;
   }
   const greeting = document.getElementById('hudGreeting');
   if(greeting){
@@ -208,7 +216,7 @@ document.addEventListener('keydown', (e)=>{
 /* ---- "Found/matched" micro-interaction: scroll into view, gold flash,
    settle into a calmer persistent teal highlight. ---- */
 /* ---- Landing layout: compact shows only Today + Deadlines; the choice persists. ---- */
-const LANDING_CARDS = ['dailyplanner','deadlines'];
+const LANDING_CARDS = ['dailyplanner','deadlines','quicklinks'];
 function setLandingExpanded(expanded){
   document.body.classList.toggle('landing-compact', !expanded);
   const btn = document.getElementById('landingMoreBtn');
@@ -225,6 +233,7 @@ setLandingExpanded(localStorage.getItem('wit_landing_expanded') === '1');
 
 function highlightEl(el){
   if(!el) return;
+  if(typeof ensureRoute === 'function' && el.closest && el.closest('#view-home')) ensureRoute('home');
   const card = el.closest && el.closest('#mainGrid .card[data-card-id]');
   if(card && !LANDING_CARDS.includes(card.dataset.cardId) && document.body.classList.contains('landing-compact')) setLandingExpanded(true);
   el.scrollIntoView({behavior:'smooth', block:'center'});
@@ -3574,11 +3583,11 @@ function setFocusMode(on){
   if(on){
     focusDistractionCount = 0;
     focusAwayFromMode = false;
-    if(btn){ btn.textContent = '🧘 Hold to Exit'; btn.title = 'Press and hold to exit (Esc also works)'; }
+    if(btn){ btn.textContent = 'Hold to exit focus'; btn.title = 'Press and hold to exit (Esc also works)'; }
     requestFocusFullscreen();
   } else {
     exitFullscreenIfActive();
-    if(btn){ btn.textContent = '🧘 Focus Mode'; btn.title = 'Shortcut: F'; }
+    if(btn){ btn.textContent = 'Focus Mode'; btn.title = 'Shortcut: F'; }
     if(focusDistractionCount > 0){
       toast(`Focus session ended — you left the tab ${focusDistractionCount} time${focusDistractionCount>1?'s':''} while it was on.`);
     }
@@ -3930,7 +3939,7 @@ for(const overlay of overlays){
 function updateOverlayInert(active){
   for(const child of document.body.children){
     if(['SCRIPT','STYLE'].includes(child.tagName) || child.id==='toastStack') continue;
-    child.inert = !!active && child!==active && !(focusModeActive && child.classList.contains('meta-row'));
+    child.inert = !!active && child!==active && !(focusModeActive && child.classList.contains('focus-dock'));
   }
 }
 function showOverlay(id){
