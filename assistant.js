@@ -74,7 +74,10 @@ const aiProviders = {
             body:JSON.stringify({model:aiSettings.ollamaModel, stream:true, think:!!aiSettings.ollamaThink, messages:convo, ...(tools.length ? {tools} : {})})});
         }catch(error){
           if(signal.aborted) throw aiError('abort','Stopped');
-          throw aiError('network', `Could not reach ${aiSettings.ollamaUrl}. Make sure the computer running your models is on and the gateway (or Ollama) is running.`);
+          const local = /^http:\/\/(localhost|127\.|\[::1\])/.test(aiSettings.ollamaUrl) && location.protocol === 'https:';
+          throw aiError('network', local
+            ? `Chrome blocked this site from reaching ${aiSettings.ollamaUrl}. Click the icon at the left of the address bar → Site settings → set “Local network access” to Allow, then reload. Also check that the gateway is running.`
+            : `Could not reach ${aiSettings.ollamaUrl}. Make sure the computer running your models is on and the gateway (or Ollama) is running.`);
         }
         if(response.status === 401) throw aiError('auth','The gateway rejected the access token. Pair this device again in Settings → Assistant.');
         if(response.status === 403) throw aiError('setup','The gateway does not allow this website. Add it to “origins” in the gateway config.');
@@ -516,7 +519,7 @@ async function testOllama(){
     document.getElementById('ollamaModels').innerHTML = names.map(n=>`<option value="${esc(n)}">`).join('');
     out.innerHTML = `<span class="state state-ok">Connected · ${names.length} model${names.length===1?'':'s'}</span>`;
   }catch{
-    out.innerHTML = `<span class="state state-error">Not reachable. Is the host computer on, with the gateway running?</span>`;
+    out.innerHTML = `<span class="state state-error">Not reachable. Is the gateway running? On this computer, also allow “Local network access” in this site’s settings (icon left of the address bar).</span>`;
   }
 }
 
